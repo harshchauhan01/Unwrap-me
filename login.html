@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>unwrap me · log in</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#c3303a">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Sacramento&family=Special+Elite&family=Instrument+Serif:ital@0;1&family=Great+Vibes&display=swap" rel="stylesheet">
+  <script>try { document.documentElement.dataset.font = localStorage.getItem('uw-font') || 'script'; } catch { document.documentElement.dataset.font = 'script'; }</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/auth.css">
+</head>
+<body class="login-page">
+  <!-- the page is a present: two halves of wrapping paper that tear apart when you get in -->
+  <div class="wp wp-l" aria-hidden="true"></div>
+  <div class="wp wp-r" aria-hidden="true"></div>
+  <div class="ribbon ribbon-v" aria-hidden="true"></div>
+  <div class="ribbon ribbon-h" aria-hidden="true"></div>
+  <div class="snow" aria-hidden="true"></div>
+
+  <svg class="bow" viewBox="0 0 260 170" aria-hidden="true">
+    <defs>
+      <pattern id="lgGing" width="10" height="10" patternUnits="userSpaceOnUse">
+        <rect width="10" height="10" fill="#fbf6ec"/>
+        <rect width="5" height="10" fill="rgba(195,48,58,.32)"/><rect width="10" height="5" fill="rgba(195,48,58,.32)"/>
+      </pattern>
+    </defs>
+    <g class="bow-l"><path d="M130 70 C 86 10, 18 26, 46 70 C 62 92, 104 88, 130 70 Z" fill="url(#lgGing)" stroke="#a92630" stroke-width="3"/>
+      <path d="M118 72 C 92 52, 64 50, 58 64" fill="none" stroke="rgba(143,31,39,.35)" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="bow-r"><path d="M130 70 C 174 10, 242 26, 214 70 C 198 92, 156 88, 130 70 Z" fill="url(#lgGing)" stroke="#a92630" stroke-width="3"/>
+      <path d="M142 72 C 168 52, 196 50, 202 64" fill="none" stroke="rgba(143,31,39,.35)" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="bow-tails"><path d="M124 76 L 92 150 L 110 142 L 118 162 L 136 78 Z" fill="url(#lgGing)" stroke="#a92630" stroke-width="2.5"/>
+      <path d="M136 76 L 168 150 L 150 142 L 142 162 L 124 78 Z" fill="url(#lgGing)" stroke="#a92630" stroke-width="2.5"/></g>
+    <ellipse class="bow-knot" cx="130" cy="72" rx="18" ry="15" fill="#c3303a" stroke="#8f1f27" stroke-width="3"/>
+  </svg>
+
+  <main class="tag-wrap">
+    <span class="string" aria-hidden="true"></span>
+    <form class="tag" id="loginForm" autocomplete="on" novalidate>
+      <span class="hole" aria-hidden="true"></span>
+      <h1>unwrap me</h1>
+      <p class="lede">a present is waiting for you ♡</p>
+      <label class="field">
+        <span>to:</span>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your name" required>
+      </label>
+      <label class="field">
+        <span>secret word:</span>
+        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••" required>
+        <button type="button" class="peek" id="peek" aria-label="show the secret word" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+        </button>
+      </label>
+      <p class="err" id="err" role="alert" aria-live="assertive"></p>
+      <button class="b go" data-tape="candy" type="submit" id="go"><span class="word">unwrap ♡</span></button>
+      <p class="foot">no account? ask the person who sent you this ♡</p>
+    </form>
+  </main>
+
+  <script type="module" src="/src/login.js"></script>
+</body>
+</html>

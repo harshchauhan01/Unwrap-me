@@ -1,3 +1,4 @@
+import { track, upload, mediaOn } from './session.js'; // first: sends logged-out visitors to /login
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from '/vendor/mediapipe/vision_bundle.mjs';
 import { Renderer } from './render.js';
 import { PAPERS, makePaper, makeCrinkle, drawSeam, Cover, scrapShape, ripShape } from './paper.js';
@@ -10,7 +11,7 @@ import { PeekBooth } from './booth.js';
 import { GestureEngine } from './hands.js';
 import { makeHand } from './synth.js';
 import { Sound, BlowDetector } from './audio.js';
-import { startRecorder, extFor } from './recorder.js';
+import { startRecorder, startVoiceRecorder, extFor } from './recorder.js';
 import { fakeCamera } from './fakecam.js';
 import { F } from './fonts.js';
 import { initGift } from './gift.js';
@@ -140,6 +141,7 @@ const lastRipSound = new Map();
 let rattles = 0, tornOnce = false, grabbedOnce = false, untiedOnce = false, scrunchedOnce = false, peeledOnce = false, poppedOnce = false, puffyOnce = false;
 let pops = 0, lastPopSound = 0, bubblesDirty = false;
 let blow = null, blowLevel = 0, blowAcc = 0, wispAcc = 0;
+let micStream = null; // the microphone: for blowing, and their voice in recordings
 let faceLm = null, face = null, lipsOn = 0, blowAt = null;
 let headBow = null; // smoothed placement of the bow on your head
 
@@ -248,7 +250,7 @@ async function start() {
   if (musicOn) sound.music.start();
   if (!FAKE && !NOMIC) {
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } })
-      .then((mic) => (blow = new BlowDetector(sound.ctx, mic)))
+      .then((mic) => { micStream = mic; blow = new BlowDetector(sound.ctx, mic); })
       .catch(() => {});
   }
   document.body.classList.add('running');
@@ -753,6 +755,7 @@ function updateWorld(dt, now) {
     setTimeout(() => {
       if (!['live', 'recording'].includes(state) || !revealed) return;
       booth.build();
+      if (mediaOn() && booth.strip) toJpeg(booth.strip).then((b) => upload('strip', b));
       booth.printOut(performance.now());
       sound?.whirr();
       $('#stripBtn').hidden = false;
@@ -1001,17 +1004,27 @@ function takeShot(auto = false) {
   shot.getContext('2d').drawImage(stage, 0, 0);
   flash = 1;
   sound?.shutter();
+  if (mediaOn()) { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => upload('photo', b)); }
   if (auto) {
     toast('ta-da! your card is ready: tap photo', 3000);
     $('#photoBtn .word').textContent = 'your card ♡';
   } else openCard();
 }
 
+const toJpeg = (cv) => new Promise((resolve) => cv.toBlob(resolve, 'image/jpeg', 0.88));
+
 function renderCard() {
+  const cv = $('#cardCanvas');
+  const stamp = drawCard(cv);
+  $('#cardDownload').download = `unwrap-me-${stamp}.png`;
+  $('#cardDownload').href = cv.toDataURL('image/png');
+}
+
+// draws the photo card onto a canvas; returns a date stamp for the file name
+function drawCard(cv) {
   const tall = shot.height > shot.width;
   const pw = tall ? 640 : 1120, ph = Math.round((pw * shot.height) / shot.width);
   const pad = 46, cw = pw + pad * 2 + 24, chh = ph + pad * 2 + 24 + 190;
-  const cv = $('#cardCanvas');
   cv.width = cw;
   cv.height = chh;
   const c = cv.getContext('2d');
@@ -1059,9 +1072,7 @@ function renderCard() {
   c.fillStyle = 'rgba(42,28,20,0.6)';
   c.font = F.type(20);
   c.fillText(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase(), cw / 2, chh - 34);
-  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  $('#cardDownload').download = `unwrap-me-${stamp}.png`;
-  $('#cardDownload').href = cv.toDataURL('image/png');
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function openCard() {
@@ -1095,9 +1106,32 @@ function closeCard() {
 // ---- recording -------------------------------------------------------------------------------
 
 let recorder = null, recStart = 0, recTimer = null, recAuto = null, stageStream = null, lastBlob = null;
+let micInRec = null, voiceRec = null; // their voice: mixed into the video, and (if saving is on) kept as a clip
 async function soundTracks() {
   if (sound.ctx.state !== 'running') await Promise.race([sound.resume().catch(() => {}), sleep(400)]);
   return sound.ctx.state === 'running' ? sound.recDest.stream.getAudioTracks() : [];
+}
+// their voice: into the video (not the speakers, so no echo), and kept as a clip if saving is on
+function voiceOn() {
+  if (!micStream?.active) return;
+  try {
+    const src = sound.ctx.createMediaStreamSource(micStream);
+    src.connect(sound.recDest);
+    micInRec = src;
+  } catch (err) { console.warn('voice not in recording', err); }
+  if (mediaOn()) {
+    try {
+      voiceRec = startVoiceRecorder(micStream);
+      toast('recording your voice too ♡', 2200);
+    } catch (err) { console.warn('voice clip not recorded', err); }
+  }
+}
+function voiceOff() {
+  micInRec?.disconnect();
+  micInRec = null;
+  const v = voiceRec;
+  voiceRec = null;
+  v?.stop().then(({ blob, ms }) => upload('voice', blob, { duration: ms }));
 }
 async function startRecording() {
   window.demoUsage?.('record');
@@ -1109,7 +1143,7 @@ async function startRecording() {
   for (let i = 3; i >= 1; i--) {
     countText = { text: String(i), at: performance.now() };
     sound.tick(i === 1);
-    if (i === 1) setTimeout(async () => { rec = startRecorder(new MediaStream([...stageStream.getVideoTracks(), ...(await tracks)])); }, 480);
+    if (i === 1) setTimeout(async () => { voiceOn(); rec = startRecorder(new MediaStream([...stageStream.getVideoTracks(), ...(await tracks)])); }, 480);
     await sleep(800);
   }
   countText = null;
@@ -1130,6 +1164,7 @@ async function stopRecording() {
   setState('processing');
   const blob = await recorder.stop();
   recorder = null;
+  voiceOff();
   if (lastBlob) URL.revokeObjectURL(lastBlob);
   lastBlob = URL.createObjectURL(blob);
   const v = $('#reviewVideo');
@@ -1155,6 +1190,7 @@ function closeReview() {
 let unwrappedOnce = false, giftAsked = false, stateBeforeGift = 'live';
 const gift = initGift({
   getSound: () => sound,
+  onEvent: (type, detail) => track(type, detail),
   onOpen: () => { stateBeforeGift = state; setState('gift'); },
   onClose: () => setState(stateBeforeGift === 'gift' ? 'live' : stateBeforeGift),
 });

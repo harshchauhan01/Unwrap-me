@@ -151,7 +151,7 @@ function bouquetSVG() {
 }
 
 // ---- the module ---------------------------------------------------------------------------
-export function initGift({ getSound = () => null, onOpen = () => {}, onClose = () => {} } = {}) {
+export function initGift({ getSound = () => null, onOpen = () => {}, onClose = () => {}, onEvent = () => {} } = {}) {
   let cfg = null;
   let root = null;
   let open = false;
@@ -226,10 +226,10 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
       s.addEventListener('click', () => rate(+s.dataset.n));
     });
     root.querySelector('.gf-stars').addEventListener('mouseleave', () => !rating && paint(0));
-    root.querySelector('.gf-later').addEventListener('click', close);
+    root.querySelector('.gf-later').addEventListener('click', () => { onEvent('rating_later'); close(); });
     root.querySelector('.gf-box').addEventListener('click', openBox);
     root.querySelector('.gf-open').addEventListener('click', openBox);
-    root.querySelector('.gf-skip').addEventListener('click', close);
+    root.querySelector('.gf-skip').addEventListener('click', () => { onEvent('gift_skip', { stars: rating }); close(); });
     root.querySelector('.gf-done').addEventListener('click', close);
     root.querySelector('.gf-notecard').addEventListener('click', showNote);
     root.querySelector('.gf-noteclose').addEventListener('click', hideNote);
@@ -270,6 +270,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
   async function rate(n) {
     if (rating) return;
     rating = n;
+    onEvent('rating', { stars: n });
     const stars = [...root.querySelectorAll('.gf-star')];
     stars.forEach((s, i) => { s.classList.toggle('on', i < n); s.setAttribute('aria-checked', i === n - 1 ? 'true' : 'false'); s.disabled = true; });
     for (let i = 0; i < n; i++) { setTimeout(() => { stars[i].classList.add('pop'); snd('boop'); }, i * 90); }
@@ -292,6 +293,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     const box = root.querySelector('.gf-box');
     if (box.disabled) return;
     box.disabled = true;
+    onEvent('gift_open', { stars: rating });
     root.classList.add('opened');
     const fast = reduced();
     box.classList.add('shake');
@@ -335,6 +337,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
 
   function showNote() {
     const pop = root.querySelector('.gf-notepop');
+    onEvent('note_read');
     pop.hidden = false;
     root.classList.add('reading');
     snd('peel');

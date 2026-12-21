@@ -1,0 +1,112 @@
+/* ---- login + admin pages (login.html, admin.html) — builds on styles.css ---- */
+
+/* ================= the login page: you're looking at a wrapped present ================= */
+html:has(body.login-page), body.login-page { overflow: auto; }
+body.login-page { --rh: 24vh; min-height: 100dvh; background: var(--cream); }
+@media (max-height: 700px) { body.login-page { --rh: 17vh; } }
+
+/* wrapping paper: red with cream dots and little gold stars, in two halves that tear apart */
+.wp {
+  position: fixed; top: 0; bottom: 0; width: calc(50% + 24px); z-index: 1;
+  background:
+    radial-gradient(circle, rgba(242, 193, 78, .95) 1.7px, transparent 2.3px) 11px 33px / 44px 44px,
+    radial-gradient(circle, #f7e3d0 3.2px, transparent 3.8px) 0 0 / 44px 44px,
+    radial-gradient(circle, #f7e3d0 3.2px, transparent 3.8px) 22px 22px / 44px 44px,
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, .025) 0 2px, transparent 2px 7px),
+    linear-gradient(160deg, #cc3741, #b52a34);
+  box-shadow: inset 0 0 120px rgba(60, 10, 10, .28);
+  transition: transform 1.05s cubic-bezier(.6, 0, .3, 1) .35s;
+}
+.wp-l { left: 0; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 4%, 100% 9%, calc(100% - 10px) 15%, 100% 22%, calc(100% - 16px) 30%, 100% 37%, calc(100% - 9px) 45%, 100% 53%, calc(100% - 15px) 61%, 100% 69%, calc(100% - 10px) 77%, 100% 85%, calc(100% - 14px) 93%, 100% 100%, 0 100%); }
+.wp-r { right: 0; background-position: 11px 33px, 0 0, 22px 22px, 0 0, 0 0;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 14px 93%, 0 85%, 10px 77%, 0 69%, 15px 61%, 0 53%, 9px 45%, 0 37%, 16px 30%, 0 22%, 10px 15%, 0 9%, 14px 4%); }
+
+.ribbon { position: fixed; z-index: 2; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(195, 48, 58, .26) 0 8px, transparent 8px 16px), repeating-linear-gradient(0deg, rgba(195, 48, 58, .26) 0 8px, transparent 8px 16px), #fbf6ec;
+  box-shadow: 0 0 0 2px rgba(143, 31, 39, .22), 0 6px 18px rgba(60, 10, 10, .35); }
+.ribbon-v { top: 0; bottom: 0; left: 50%; width: 74px; margin-left: -37px; animation: lgRibbonV .7s cubic-bezier(.2, .9, .3, 1) both; transition: transform .8s cubic-bezier(.7, 0, .3, 1) .15s; }
+.ribbon-h { left: 0; right: 0; top: var(--rh); height: 74px; margin-top: -37px; animation: lgRibbonH .7s cubic-bezier(.2, .9, .3, 1) .1s both; transition: transform .8s cubic-bezier(.7, 0, .3, 1) .1s; }
+@keyframes lgRibbonV { from { transform: scaleY(0); } }
+@keyframes lgRibbonH { from { transform: scaleX(0); } }
+
+.bow { position: fixed; z-index: 4; left: 50%; top: var(--rh); width: min(340px, 72vw); transform: translate(-50%, -44%); overflow: visible; pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(60, 10, 10, .35)); animation: lgBowIn .8s cubic-bezier(.34, 1.7, .64, 1) .45s both; }
+@keyframes lgBowIn { from { transform: translate(-50%, -44%) scale(0) rotate(-30deg); } }
+.bow-l, .bow-r, .bow-tails, .bow-knot { transform-box: fill-box; transition: transform .7s cubic-bezier(.3, 0, .2, 1), opacity .5s ease .2s; }
+.bow-l { transform-origin: right center; } .bow-r { transform-origin: left center; } .bow-knot { transform-origin: center; } .bow-tails { transform-origin: top center; }
+
+/* the gift tag: the login form, hanging from the bow on a string */
+.tag-wrap { position: absolute; z-index: 3; left: 50%; top: calc(var(--rh) + 104px); width: min(410px, calc(100vw - 28px)); transform: translateX(-50%); padding-bottom: 40px; }
+.string { position: absolute; left: 50%; top: -104px; width: 3px; margin-left: -1px; height: 132px; border-radius: 2px; background: linear-gradient(#8f1f27, #6d4a26); transform-origin: top; z-index: 1;
+  animation: lgString .5s ease .9s both; }
+@keyframes lgString { from { transform: scaleY(0); } }
+.tag {
+  position: relative; display: block; margin: 0; padding: 62px 32px 22px; text-align: center; transform-origin: 50% 0;
+  background:
+    repeating-linear-gradient(97deg, rgba(120, 80, 40, .05) 0 1px, transparent 1px 5px),
+    radial-gradient(120% 80% at 50% 0, rgba(255, 255, 255, .35), transparent 60%),
+    #e6cc9f;
+  clip-path: polygon(17% 0, 83% 0, 100% 9%, 100% 100%, 0 100%, 0 9%);
+  filter: drop-shadow(0 14px 24px rgba(50, 15, 5, .45));
+  animation: lgTagIn .9s cubic-bezier(.34, 1.5, .64, 1) 1s both, lgSwing 5s ease-in-out 2s infinite;
+}
+@keyframes lgTagIn { from { opacity: 0; transform: translateY(-120px) rotate(-14deg); } to { opacity: 1; transform: rotate(0); } }
+@keyframes lgSwing { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(1.3deg); } }
+.tag::after { content: ""; position: absolute; inset: 7px; border: 1.5px dashed rgba(110, 70, 30, .35); pointer-events: none;
+  clip-path: polygon(17% 0, 83% 0, 100% 9%, 100% 100%, 0 100%, 0 9%); }
+.hole { position: absolute; left: 50%; top: 18px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: var(--cream);
+  box-shadow: inset 0 2px 4px rgba(60, 30, 10, .45), 0 0 0 4px #d4b47f; }
+.tag h1 { margin: 0; font: 400 64px/1 var(--brush); color: var(--red); text-shadow: 0 1px 0 rgba(255, 255, 255, .4); }
+.tag .lede { margin: 6px 0 18px; font: 600 23px/1.2 var(--hand); color: #5a3d22; }
+.field { position: relative; display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; text-align: left; }
+.field > span { flex: none; font: 600 25px/1 var(--hand); color: #7a2a20; }
+.field input { flex: 1; min-width: 0; border: 0; border-bottom: 2px dashed rgba(143, 31, 39, .55); background: transparent; padding: 4px 4px 3px;
+  font: 600 27px/1.15 var(--hand); color: var(--ink); outline: none; border-radius: 0; transition: border-color .2s ease; }
+.field input::placeholder { color: rgba(90, 61, 34, .38); }
+.field input:focus { border-bottom-style: solid; border-bottom-color: var(--red); }
+.field input:-webkit-autofill { -webkit-text-fill-color: var(--ink); transition: background-color 9999s; }
+.peek { position: absolute; right: 0; bottom: 6px; appearance: none; border: 0; background: none; padding: 2px; cursor: pointer; color: rgba(122, 42, 32, .55); width: 30px; height: 26px; }
+.peek[aria-pressed="true"] { color: var(--red); }
+.peek svg { width: 100%; height: 100%; }
+.field:has(.peek) input { padding-right: 34px; }
+.err { min-height: 26px; margin: 2px 0 8px; font: 600 22px/1.15 var(--hand); color: #a01e28; }
+.go { padding: 11px 30px 12px; }
+.go .word { font-size: 28px; }
+.go:disabled { opacity: .7; }
+.foot { margin: 16px 0 0; font: 400 13px/1.4 var(--type); color: #7a6048; }
+
+.tag.shake { animation: lgShake .55s ease; }
+@keyframes lgShake { 0%, 100% { transform: rotate(0); } 18% { transform: translateX(-12px) rotate(-3deg); } 36% { transform: translateX(10px) rotate(2.5deg); } 54% { transform: translateX(-7px) rotate(-1.5deg); } 72% { transform: translateX(4px) rotate(1deg); } }
+
+/* snow */
+.snow { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
+.snow i { position: absolute; top: -12px; border-radius: 50%; background: #fffdf6; opacity: .85; filter: blur(.3px); animation: lgSnow var(--t) linear var(--d) infinite; }
+@keyframes lgSnow { to { transform: translate(var(--x), 106vh); } }
+
+/* getting in: the bow pops off, the ribbons slide away, the paper tears open */
+body.opening .bow { animation: none; }
+body.opening .bow-l { transform: translate(-90px, -70px) rotate(-55deg); opacity: 0; }
+body.opening .bow-r { transform: translate(90px, -70px) rotate(55deg); opacity: 0; }
+body.opening .bow-knot { transform: scale(0); opacity: 0; }
+body.opening .bow-tails { transform: translateY(120px) rotate(12deg); opacity: 0; }
+body.opening .ribbon-v { transform: translateY(110vh); }
+body.opening .ribbon-h { transform: translateX(110vw); }
+body.opening .tag-wrap { transition: transform .6s cubic-bezier(.5, 0, .7, .4), opacity .4s ease .2s; transform: translate(-50%, 70vh) rotate(18deg); opacity: 0; }
+body.opening .string { opacity: 0; }
+body.opening .wp-l { transform: translateX(-108%) rotate(-4deg); }
+body.opening .wp-r { transform: translateX(108%) rotate(4deg); }
+body.opening .snow { opacity: 0; transition: opacity .4s ease; }
+.opening-msg { position: fixed; inset: 0; z-index: 0; display: flex; align-items: center; justify-content: center; font: 400 64px/1 var(--brush); color: var(--red); }
+
+@media (max-width: 640px) {
+  .tag { padding: 56px 22px 20px; }
+  .tag h1 { font-size: 54px; }
+  .field > span { font-size: 22px; }
+  .field input { font-size: 24px; }
+  .ribbon-v { width: 58px; margin-left: -29px; }
+  .ribbon-h { height: 58px; margin-top: -29px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-page *, .login-page *::before, .login-page *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; transition-delay: 0s !important; }
+  .snow { display: none; }
+}

@@ -1,0 +1,56 @@
+// Notes, users and activity: validation and the queries the routes share.
+import { q } from './db.js';
+import { HttpError } from './http.js';
+import { adminName, normName } from './auth.js';
+
+export const DEFAULT_NOTE = {
+  to: 'you',
+  text: 'merry christmas!\n\nthank you for being the best present this year.\nmay your days be full of warm lights, soft snow and people who make you smile.\n\nwith love ♡',
+  from: 'the unwrap me elves',
+};
+
+const clip = (s, n) => String(s ?? '').trim().slice(0, n);
+
+export function cleanNote(n = {}) {
+  return { to: clip(n.to, 60), text: String(n.text ?? '').replace(/\r\n/g, '\n').trim().slice(0, 2000), from: clip(n.from, 60) };
+}
+
+export function checkUsername(raw) {
+  const u = normName(raw);
+  if (!/^[a-z0-9._-]{3,32}$/.test(u)) throw new HttpError(400, 'username: 3–32 letters, numbers, dots, dashes or underscores');
+  if (u === adminName()) throw new HttpError(400, 'that username is taken by the admin');
+  return u;
+}
+
+export function checkPassword(raw) {
+  const p = String(raw ?? '');
+  if (p.length < 6 || p.length > 128) throw new HttpError(400, 'password: 6–128 characters');
+  return p;
+}
+
+export async function getDefaultNote() {
+  const [row] = await q("SELECT value FROM settings WHERE key = 'default_note'");
+  return { ...DEFAULT_NOTE, ...(row?.value || {}) };
+}
+
+/** The note a logged-in person sees: their own if the admin wrote one, else the default. */
+export async function noteFor(session) {
+  const u = session.user;
+  if (u && u.note_text) return { to: u.note_to || u.username, text: u.note_text, from: u.note_from || DEFAULT_NOTE.from, personal: true };
+  const d = await getDefaultNote();
+  return { ...d, to: session.role === 'user' && d.to === DEFAULT_NOTE.to ? session.username : d.to, personal: false };
+}
+
+export async function logActivity(session, type, detail = null) {
+  await q('INSERT INTO activity (username, role, type, detail) VALUES ($1, $2, $3, $4::jsonb)', [
+    session.username, session.role, type, detail == null ? null : JSON.stringify(detail),
+  ]);
+}
+
+export function publicUser(u) {
+  return {
+    id: u.id, username: u.username, note: { to: u.note_to, text: u.note_text, from: u.note_from },
+    createdAt: u.created_at, lastSeenAt: u.last_seen_at, lastActivity: u.last_activity ?? null, activityCount: Number(u.activity_count ?? 0), linkCount: Number(u.link_count ?? 0),
+    saveMedia: !!u.save_media, mediaCount: Number(u.media_count ?? 0), mediaBytes: Number(u.media_bytes ?? 0),
+  };
+}

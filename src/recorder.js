@@ -9,6 +9,24 @@ export function pickMime() {
   return opts.find((m) => window.MediaRecorder?.isTypeSupported?.(m)) ?? '';
 }
 
+// their voice alone (the microphone), while they record a video: small Opus clips
+export function startVoiceRecorder(stream) {
+  const opts = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
+  const mime = opts.find((m) => window.MediaRecorder?.isTypeSupported?.(m)) ?? '';
+  const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 48_000 });
+  const chunks = [];
+  const started = performance.now();
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.start(500);
+  const type = (rec.mimeType || mime || 'audio/webm').split(';')[0];
+  return {
+    stop: () => new Promise((resolve) => {
+      rec.onstop = () => resolve({ blob: new Blob(chunks, { type }), ms: Math.round(performance.now() - started) });
+      rec.stop();
+    }),
+  };
+}
+
 export const extFor = (mime) => (mime.includes('mp4') ? 'mp4' : 'webm');
 
 export function startRecorder(stream) {

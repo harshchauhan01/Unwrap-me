@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Serve this folder locally at http://localhost:5173 (Ctrl+C to stop).
+# Run unwrap me locally at http://localhost:5173 (Ctrl+C to stop).
 # Usage: ./run.sh [port]
+# Needs Node 22+. Logins come from .env (copy .env.example if it's missing).
 set -e
 PORT="${1:-5173}"
-DIR="$(cd "$(dirname "$0")" && pwd)"
-echo "unwrap me → http://localhost:$PORT"
-exec python3 -m http.server "$PORT" --bind 127.0.0.1 -d "$DIR"
+cd "$(dirname "$0")"
+if [ ! -f .env ]; then echo "no .env yet: copy .env.example to .env and fill it in"; exit 1; fi
+[ -d node_modules ] || npm install --no-fund --no-audit
+exec node --env-file-if-exists=.env dev.mjs "$PORT"

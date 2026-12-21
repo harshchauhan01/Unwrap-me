@@ -1,9 +1,8 @@
 // The words for the rating → gift → bouquet → note ending.
 //
-// For now everything is hardcoded here. To make it come from a backend later, change
-// loadGiftConfig() to fetch it, e.g.
-//   const r = await fetch('https://your-api.example.com/gift-note'); return { ...GIFT_CONFIG, ...(await r.json()) };
-// Anything the backend leaves out falls back to the values below.
+// The note in the bouquet comes from the server (/api/note): each person's own note, set in the admin
+// panel, or the default note. The words below are the rest of the ending, and the note used if the server
+// can't be reached.
 
 export const GIFT_CONFIG = {
   // a rating above this (out of 5) gets the "merry christmas" gift; at or below gets the "it's fine" one
@@ -39,5 +38,12 @@ export const GIFT_CONFIG = {
 };
 
 export async function loadGiftConfig() {
+  try {
+    const r = await fetch('/api/note', { credentials: 'same-origin' });
+    if (r.ok) {
+      const n = await r.json();
+      if (n && n.text) return { ...GIFT_CONFIG, note: { to: n.to || GIFT_CONFIG.note.to, text: n.text, from: n.from || GIFT_CONFIG.note.from } };
+    }
+  } catch {}
   return GIFT_CONFIG;
 }
