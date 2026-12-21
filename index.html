@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>unwrap me</title>
+  <meta name="description" content="You're the present. Tear the wrapping paper with your hands, untie the bow, blow the tissue away, then wrap yourself up again.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="unwrap me by Stella Zhu">
+  <meta property="og:title" content="unwrap me">
+  <meta property="og:description" content="You're the present. Tear the wrapping paper with your hands, untie the bow, blow the tissue away, then wrap yourself up again.">
+  <meta property="og:url" content="https://unwrap-me-by-stella-zhu.netlify.app/">
+  <meta property="og:image" content="https://unwrap-me-by-stella-zhu.netlify.app/assets/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f5ecda">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Sacramento&family=Special+Elite&family=Instrument+Serif:ital@0;1&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Great+Vibes&display=swap" rel="stylesheet">
+  <script>try { const f = new URLSearchParams(location.search).get('font') || localStorage.getItem('uw-font'); document.documentElement.dataset.font = f || 'script'; } catch { document.documentElement.dataset.font = 'script'; }</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/gift.css">
+</head>
+<body data-state="start" data-frame="wide">
+  <canvas id="stage"></canvas>
+  <canvas id="ui"></canvas>
+
+  <!-- start screen: you're already wrapped (the present is drawn on the stage behind this) -->
+  <section id="startScreen" aria-label="unwrap me">
+    <div class="card">
+      <i class="tape a"></i><i class="tape b"></i>
+      <h1>unwrap me</h1>
+      <p class="lede">you're the present. tear the paper, untie the bow, blow the tissue away, then wrap yourself up again.</p>
+      <button id="startBtn" class="b" data-tape="candy"><span class="word">turn on camera</span></button>
+      <p id="startNote" class="small">runs on your device · nothing leaves it</p>
+    </div>
+  </section>
+
+  <div class="chrome">
+    <div id="recBadge" class="rec"><i></i>rec <span id="recTime">0:00</span></div>
+    <div id="toast"></div>
+    <aside id="hint" class="note"><p id="hintText"></p></aside>
+    <div class="bottombar">
+      <div class="dock">
+        <button id="recBtn" class="b" data-tape="candy"><span class="word">record</span></button>
+        <button id="photoBtn" class="b" data-tape="dots"><span class="word">photo</span></button>
+        <button id="wrapBtn" class="b" data-tape="gingham"><span class="word">wrap me up</span></button>
+        <button id="stickersBtn" class="b" data-tape="candy"><span class="word">stickers</span></button>
+        <button id="frameBtn" class="b" data-tape="dots"><span class="word">9:16</span></button>
+        <button id="musicBtn" class="b" data-tape="gingham"><span class="word">music off</span></button>
+      </div>
+      <p id="modelNote"></p>
+    </div>
+  </div>
+
+  <!-- a recording: play it back, export it -->
+  <section id="review" class="overlay" hidden>
+    <div class="paper-card">
+      <i class="tape a"></i><i class="tape b"></i>
+      <h2>a present you made</h2>
+      <p class="sub">send it to someone ♡</p>
+      <video id="reviewVideo" playsinline loop autoplay muted></video>
+      <div class="actions">
+        <button id="soundBtn" class="b" data-tape="dots"><span class="word">sound on</span></button>
+        <a id="downloadBtn" class="b" data-tape="candy"><span class="word">export to send</span></a>
+        <button id="againBtn" class="b" data-tape="gingham"><span class="word">back</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- the photo card: you with a bow on your head, to / from written in -->
+  <section id="cardView" class="overlay" hidden>
+    <div class="paper-card">
+      <canvas id="cardCanvas"></canvas>
+      <div class="fields">
+        <label>to: <input id="toField" maxlength="22" placeholder="someone" autocomplete="off"></label>
+        <label>from: <input id="fromField" maxlength="22" placeholder="me" autocomplete="off"></label>
+      </div>
+      <div class="actions">
+        <a id="cardDownload" class="b" data-tape="candy"><span class="word">save the card</span></a>
+        <button id="stripBtn" class="b" data-tape="dots" hidden><span class="word">peek strip</span></button>
+        <button id="cardClose" class="b" data-tape="gingham"><span class="word">back</span></button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>

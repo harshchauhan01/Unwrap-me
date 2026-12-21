@@ -1,0 +1,43 @@
+// The words for the rating → gift → bouquet → note ending.
+//
+// For now everything is hardcoded here. To make it come from a backend later, change
+// loadGiftConfig() to fetch it, e.g.
+//   const r = await fetch('https://your-api.example.com/gift-note'); return { ...GIFT_CONFIG, ...(await r.json()) };
+// Anything the backend leaves out falls back to the values below.
+
+export const GIFT_CONFIG = {
+  // a rating above this (out of 5) gets the "merry christmas" gift; at or below gets the "it's fine" one
+  threshold: 3,
+
+  rating: {
+    title: 'how was it?',
+    sub: 'rate your unwrapping ♡',
+    thanks: ['oh no…', 'hmm, okay', 'thank you ♡', 'yay! ♡', 'best present ever ♡'],
+  },
+
+  // rating above the threshold
+  high: {
+    title: 'merry christmas!',
+    sub: 'you got a present ♡',
+    hint: 'tap the present to open it',
+  },
+
+  // rating at or below the threshold
+  low: {
+    title: 'ohh, it\'s fine',
+    sub: 'we have a gift for you anyway. you can open it if you want ♡',
+    open: 'open it',
+    skip: 'no thanks',
+  },
+
+  // the note tucked into the bouquet (the text keeps its line breaks)
+  note: {
+    to: 'you',
+    text: 'merry christmas!\n\nthank you for being the best present this year.\nmay your days be full of warm lights, soft snow and people who make you smile.\n\nwith love ♡',
+    from: 'the unwrap me elves',
+  },
+};
+
+export async function loadGiftConfig() {
+  return GIFT_CONFIG;
+}
