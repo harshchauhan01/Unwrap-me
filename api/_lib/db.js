@@ -86,6 +86,8 @@ const SCHEMA = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS opens_at TIMESTAMPTZ`,
   // what they're called on the wrapping ('' = their username)
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT NOT NULL DEFAULT ''`,
+  // the personal note: a list of pages, ["…", "…"] (empty = they don't see the button)
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS pages JSONB NOT NULL DEFAULT '[]'`,
   // items is a copy, so a bill stays the same when the admin changes the shop later
   `CREATE TABLE IF NOT EXISTS orders (
      id BIGSERIAL PRIMARY KEY,

@@ -48,7 +48,7 @@ export async function loadGiftConfig() {
     const r = await fetch('/api/note', { credentials: 'same-origin' });
     if (r.ok) {
       const n = await r.json();
-      if (n && n.text) return { ...GIFT_CONFIG, note: { to: n.to || GIFT_CONFIG.note.to, text: n.text, from: n.from || GIFT_CONFIG.note.from } };
+      if (n && n.text) return { ...GIFT_CONFIG, pages: n.pages || 0, note: { to: n.to || GIFT_CONFIG.note.to, text: n.text, from: n.from || GIFT_CONFIG.note.from } };
     }
   } catch {}
   return GIFT_CONFIG;

@@ -1,0 +1,17 @@
+/* ---- right now, or with a timer? (see src/timer.js) ---- */
+.tm { pointer-events: auto; width: min(350px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 18px 16px; margin-bottom: 6px; text-align: center; background: var(--paper); box-shadow: 0 12px 34px rgba(40, 20, 10, .35); transform: rotate(-.8deg); }
+.tm[hidden] { display: none; }
+.tm.in { animation: tmIn .4s cubic-bezier(.34, 1.5, .64, 1) both; }
+@keyframes tmIn { from { opacity: 0; transform: translateY(26px) rotate(3deg) scale(.9); } to { opacity: 1; transform: rotate(-.8deg); } }
+.tm-q { margin: 0 0 10px; font: 600 25px/1.1 var(--hand); color: var(--ink); }
+.tm-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.tm-s { appearance: none; cursor: pointer; width: 50px; height: 50px; border-radius: 50%; border: 2px dashed rgba(195, 48, 58, .6); background: #fffdf8; font: 600 25px/1 var(--hand); color: var(--red); transition: transform .15s ease, background .15s ease; }
+.tm-s:hover { transform: scale(1.1) rotate(-6deg); background: #fbe6e3; }
+.tm-s:focus-visible, .tm .b:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.tm-own { margin-top: 12px; }
+.tm-own label { font: 600 21px/1.1 var(--hand); color: var(--ink); }
+.tm-own input { width: 58px; border: 0; border-bottom: 2px dashed rgba(195, 48, 58, .6); border-radius: 0; background: transparent; padding: 2px 4px; text-align: center; font: 600 24px/1.1 var(--hand); color: var(--ink); outline: none; }
+.tm-own input:focus { border-bottom-style: solid; }
+.tm-err { margin: 6px 0 0; font: 600 18px/1.1 var(--hand); color: #a01e28; }
+.tm-err:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .tm.in { animation: none; } }

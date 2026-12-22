@@ -51,6 +51,8 @@ The admin panel (`/admin`) has a sidebar with these pages:
 - **Orders**: what people checked out with in the little shop, anything they suggested that wasn't in it, and the address they gave. Add each person's items
   (name, price, emoji or picture, description), and the message shown before them, in their panel's **Shop** tab. Addresses are only shown to you, and
   are deleted with the order or the person.
+- **Personal note** (a person's Note tab): a second, private message in up to 20 short pages. A "personal note ♡"
+  button in their note asks if they're sure, then opens a little notebook to flip through. No pages, no button.
 - **Default note**: the note for anyone without their own, with a live preview.
 - **Activity**: everything people did, filterable by person and kind.
 
@@ -88,6 +90,8 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 |---|---|
 | `index.html`, `styles.css`, `src/app.js` … | the app (static files) |
 | `src/gift.js`, `gift.css`, `src/gift-config.js` | the rating → present → bouquet → note ending, and its words |
+| `src/timer.js`, `timer.css` | "right now, or with a timer?" for photos and videos (1 to 60 seconds) |
+| `src/pages.js`, `pages.css` | the personal note: the envelope and the flipping pages |
 | `src/lock.js`, `lock.css` | the countdown before someone's day |
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |
 | `login.html`, `src/login.js`, `auth.css` | the login page |

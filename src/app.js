@@ -16,6 +16,7 @@ import { fakeCamera } from './fakecam.js';
 import { F } from './fonts.js';
 import { initGift } from './gift.js';
 import { locked } from './lock.js';
+import { initTimer } from './timer.js';
 import { initShop } from './shop.js';
 
 const $ = (s) => document.querySelector(s);
@@ -133,6 +134,7 @@ const toStagePx = (cx, cy) => ({ x: (cx - view.ox) / view.s, y: (cy - view.oy) /
 
 let state = 'start'; // start | live | rec-countdown | recording | processing | review | card
 let sound = null;
+let timing = null; // a photo or video timer that's counting down: { kind, stop }
 let musicOn = params.has('nomusic') ? false : (() => { try { return localStorage.getItem('uw-music') !== 'off'; } catch { return true; } })();
 let showCursors = true;
 let lastOut = null;
@@ -152,15 +154,22 @@ let headBow = null; // smoothed placement of the bow on your head
 function setState(s) {
   state = s;
   document.body.dataset.state = s;
-  $('#recBtn .word').textContent = s === 'recording' ? 'stop' : 'record';
   const live = ['live', 'recording'].includes(s);
-  $('#recBtn').disabled = !live;
-  $('#photoBtn').disabled = !live;
+  dockLabels();
   $('#cardBtn').disabled = !live;
   $('#wrapBtn').disabled = !live;
   $('#frameBtn').disabled = s !== 'live';
   $('#stickersBtn').disabled = !live;
   $('#rateBtn').disabled = $('#giftBtn').disabled = $('#exploreBtn').disabled = s !== 'live';
+}
+
+// record / stop, photo, and "cancel" while a timer runs
+function dockLabels() {
+  const live = ['live', 'recording'].includes(state), video = timing?.kind === 'video', photo = timing?.kind === 'photo';
+  $('#recBtn .word').textContent = state === 'recording' ? 'stop' : video ? 'cancel' : 'record';
+  $('#photoBtn .word').textContent = photo ? 'cancel' : 'photo';
+  $('#recBtn').disabled = !(live || video) || (photo && state !== 'recording');
+  $('#photoBtn').disabled = !live;
 }
 
 // the sheet of puffy stickers: slides in and out
@@ -1016,6 +1025,7 @@ function takeShot(auto = false) {
   if (mediaOn()) { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => upload('photo', b)); }
   $('#cardBtn').hidden = false;
   if (auto) toast('ta-da! your photo card is ready: tap “my card”', 3200);
+  else if (state === 'recording') toast('got it! your photo is waiting for after the video ♡', 2600);
   else openCard();
 }
 
@@ -1085,6 +1095,7 @@ function drawCard(cv) {
 
 function openCard() {
   if (!shot) return;
+  if (state === 'recording') return toast('your card is waiting for after the video ♡'); // (opening it would lose the video)
   showStrip(false);
   $('#stripBtn').hidden = !booth.strip;
   $('#cardView').hidden = false;
@@ -1141,23 +1152,51 @@ function voiceOff() {
   voiceRec = null;
   v?.stop().then(({ blob, ms }) => upload('voice', blob, { duration: ms }));
 }
-async function startRecording() {
-  window.demoUsage?.('record');
-  if (state !== 'live') return;
-  setState('rec-countdown');
-  const tracks = soundTracks();
-  stageStream ??= stage.captureStream(30);
-  let rec = null;
-  for (let i = 3; i >= 1; i--) {
+// counts down over the picture (never in the photo or the video). True when it got to the end, false when it was
+// cancelled or something else came up.
+async function countdown(kind, secs, ok) {
+  let stop;
+  const stopped = new Promise((r) => { stop = () => r(true); });
+  timing = { kind, stop };
+  dockLabels();
+  let done = true;
+  for (let i = secs; i >= 1 && done; i--) {
     countText = { text: String(i), at: performance.now() };
-    sound.tick(i === 1);
-    if (i === 1) setTimeout(async () => { voiceOn(); rec = startRecorder(new MediaStream([...stageStream.getVideoTracks(), ...(await tracks)])); }, 480);
-    await sleep(800);
+    sound?.tick(i === 1);
+    if (await Promise.race([sleep(1000), stopped]) || !ok()) done = false;
   }
   countText = null;
-  while (!rec) await sleep(20);
-  recorder = rec;
+  timing = null;
+  dockLabels();
+  return done;
+}
+const canShoot = () => ['live', 'recording'].includes(state);
+async function photoIn(secs) {
+  if (!canShoot() || timing) return;
+  if (!secs || await countdown('photo', secs, canShoot)) takeShot(false);
+}
+async function startRecording(secs = 0) {
+  if (state !== 'live' || timing) return;
+  setState('rec-countdown');
+  if (secs && !(await countdown('video', secs, () => state === 'rec-countdown'))) {
+    if (state === 'rec-countdown') setState('live');
+    return;
+  }
+  window.demoUsage?.('record');
+  try {
+    const sounds = await soundTracks();
+    stageStream?.getTracks().forEach((t) => t.stop());
+    stageStream = stage.captureStream(30); // (a new one each time: the picture may have changed shape, 16:9 or 9:16)
+    voiceOn();
+    recorder = startRecorder(new MediaStream([...stageStream.getVideoTracks(), ...sounds]));
+  } catch (err) {
+    console.warn('recording did not start', err);
+    voiceOff();
+    setState('live');
+    return toast('this browser couldn’t start the video', 3000);
+  }
   recStart = performance.now();
+  $('#recTime').textContent = '0:00';
   setState('recording');
   recTimer = setInterval(() => {
     const s = Math.floor((performance.now() - recStart) / 1000);
@@ -1227,7 +1266,7 @@ function giftButtons() {
 // asked once per visit, after you've been unwrapped: when you close your card or video, or a while after the ta-da
 function askRating(delay = 0) {
   if (giftAsked || !unwrappedOnce) return;
-  setTimeout(() => { if (giftAsked || state !== 'live') return; giftAsked = true; gift.show(); }, delay);
+  setTimeout(() => { if (giftAsked || state !== 'live') return; if (timing || timer.shown) return askRating(4000); giftAsked = true; gift.show(); }, delay);
 }
 if (params.has('gift')) me.then((who) => who && !locked && gift.show()); // ?gift jumps straight to it (for trying it out)
 
@@ -1241,10 +1280,23 @@ me.then((who) => {
 // ---- wiring --------------------------------------------------------------------------------
 
 $('#startBtn').addEventListener('click', start);
-$('#recBtn').addEventListener('click', () => (state === 'recording' ? stopRecording() : startRecording()));
+// both ask "right now, or with a timer?" first (with the buttons hidden, by H, the keys go right away)
+const timer = initTimer({
+  dock: $('.dock'),
+  onSound: () => sound?.boop(),
+  onPick: (kind, secs) => (kind === 'photo' ? photoIn(secs) : startRecording(secs)),
+});
+const hidden = () => document.body.classList.contains('clean');
+$('#recBtn').addEventListener('click', () => {
+  if (state === 'recording') return stopRecording();
+  if (timing?.kind === 'video') return timing.stop();
+  if (state !== 'live') return;
+  if (hidden()) startRecording(); else timer.open('video', $('#recBtn'));
+});
 $('#photoBtn').addEventListener('click', () => {
-  if (!['live', 'recording'].includes(state)) return;
-  takeShot(false);
+  if (timing?.kind === 'photo') return timing.stop();
+  if (!canShoot()) return;
+  if (hidden()) photoIn(0); else timer.open('photo', $('#photoBtn'));
 });
 $('#cardBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state) && shot) openCard(); });
 
@@ -1304,8 +1356,8 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea')) return;
   const key = e.key.toLowerCase();
   if (state === 'start') return;
-  if (key === 'escape') { if (state === 'review') return closeReview(); if (state === 'card') return closeCard(); }
-  if (key === 'r' && !e.repeat) return void (state === 'recording' ? stopRecording() : startRecording());
+  if (key === 'escape') { if (timer.shown) return timer.close(); if (timing) return timing.stop(); if (state === 'review') return closeReview(); if (state === 'card') return closeCard(); }
+  if (key === 'r' && !e.repeat) return $('#recBtn').click();
   if (key === 'p' && !e.repeat) return $('#photoBtn').click();
   if (key === 'h') return void document.body.classList.toggle('clean');
   if (key === 't' && !e.repeat) return $('#stickersBtn').click();

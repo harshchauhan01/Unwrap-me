@@ -317,3 +317,8 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .order-wish { max-width: 420px; margin: 10px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: #fdf3e3; white-space: pre-line; overflow-wrap: anywhere; }
 .order-wish b { display: block; margin-bottom: 2px; font-size: 12.5px; }
 .field[hidden] { display: none; }
+.pages { display: grid; gap: 14px; }
+.pages:empty { display: none; }
+.page-head { display: flex; align-items: center; gap: 4px; }
+.page-head .hint { margin-left: auto; margin-right: 6px; }
+.adm-icon:disabled { opacity: .3; pointer-events: none; }

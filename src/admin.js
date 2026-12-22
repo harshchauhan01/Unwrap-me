@@ -111,6 +111,8 @@ const ACT = {
   rating_later: ['⏭️', 'said maybe later to the rating'],
   gift_open: ['🎁', 'opened the present'],
   gift_skip: ['🙈', 'said no thanks to the present'],
+  personal_open: ['📖', 'opened their personal note'],
+  personal_end: ['💞', 'read their personal note to the last page'],
   note_read: ['💌', 'read their note'],
   message_open: ['✏️', 'started writing a message'],
   message_sent: ['💬', 'left you a message'],
@@ -132,6 +134,7 @@ const ACT = {
   admin_delete_media: ['🗑️', 'deleted saved memories of'],
   admin_create_user: ['➕', 'added'],
   admin_update_user: ['✏️', 'edited'],
+  admin_pages: ['📖', 'changed the personal note of'],
   admin_lock: ['🔒', 'set the opening day for'],
   admin_unlock: ['🔓', 'removed the opening day for'],
   admin_delete_user: ['🗑️', 'removed'],
@@ -147,7 +150,7 @@ const ACT_GROUPS = {
 const inGroup = (a, g) => !g
   || (g === 'logins' && a.type === 'login')
   || (g === 'ratings' && a.type.startsWith('rating'))
-  || (g === 'gifts' && ['gift_open', 'gift_skip', 'note_read'].includes(a.type))
+  || (g === 'gifts' && ['gift_open', 'gift_skip', 'note_read', 'personal_open', 'personal_end'].includes(a.type))
   || (g === 'app' && ['peek_early', 'camera_on', 'tada', 'record', 'save_card', 'save_strip'].includes(a.type))
   || (g === 'memories' && a.type.startsWith('saved_'))
   || (g === 'shop' && a.type.startsWith('shop_'))
@@ -292,7 +295,7 @@ const views = {
       $('#peopleRows').innerHTML = list.map((u) => `
         <tr data-open-person="${u.id}" style="cursor:pointer">
           <td><div class="who">${avatar(u.username)}<span><b>${esc(u.username)}${u.saveMedia ? ` <span class="badge green" title="Their photos and voice clips are saved" style="margin-left:4px">${u.mediaCount ? `${u.mediaCount} saved` : 'Saving'}</span>` : ''}${isLocked(u) ? ` <span class="badge amber" title="Their present stays shut until then" style="margin-left:4px">Opens ${esc(fmtTime(u.opensAt))}</span>` : ''}</b><small>Added ${esc(fmtDate(u.createdAt))}</small></span></div></td>
-          <td class="hide-sm">${u.note.text ? '<span class="badge blue">Personal note</span>' : '<span class="badge gray">Default note</span>'}</td>
+          <td class="hide-sm">${u.note.text ? '<span class="badge blue">Own note</span>' : '<span class="badge gray">Default note</span>'}${u.pages.length ? ` <span class="badge green" title="Their personal note, behind “are you sure?”">+ ${u.pages.length} page${u.pages.length === 1 ? '' : 's'}</span>` : ''}</td>
           <td class="hide-sm">${u.linkCount ? `<span class="badge green">${u.linkCount} active</span>` : '<span class="badge gray">None</span>'}</td>
           <td>${u.lastSeenAt ? esc(ago(u.lastSeenAt)) : '<span class="faint">Never</span>'}</td>
           <td class="num hide-sm">${u.activityCount}</td>
@@ -338,7 +341,7 @@ const views = {
 
   // DEFAULT NOTE ---------------------------------------------------------------------------------
   async note(root) {
-    header('Default note', 'Shown in the bouquet to anyone without a personal note (and to you)');
+    header('Default note', 'Shown in the bouquet to anyone without their own note (and to you)');
     const { defaultNote: n } = await api('/api/admin/settings');
     root.innerHTML = `
       <div class="grid-2">
@@ -569,6 +572,14 @@ async function openPerson(id, tab = 'account', extra = {}) {
         <div class="form-foot"><button class="btn btn-primary" type="submit">Save note</button></div>
       </form>
       <div style="margin-top:22px">${letter({ to: u.note.to || u.username, text: u.note.text || '(the default note)', from: u.note.from })}</div>
+      <form class="form form-section" id="pagesForm" style="margin-top:26px" novalidate>
+        <h3>Personal note</h3>
+        <p class="muted" style="margin:0">A second, more private message. Under the note above they get a “personal note ♡” button. It asks if they’re sure, then opens a little notebook they can flip through. No pages = no button.</p>
+        <div class="pages" data-pages></div>
+        <div><button class="btn" type="button" data-page-add>${I.plus}Add a page</button></div>
+        <p class="form-error" role="alert"></p>
+        <div class="form-foot"><button class="btn btn-primary" type="submit">Save pages</button></div>
+      </form>
     </div>
     <div class="tab-panel" data-panel="links">
       <form class="form" id="linkForm" style="padding:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)">
@@ -659,6 +670,45 @@ async function openPerson(id, tab = 'account', extra = {}) {
     } catch (err) {
       $('.form-error', nf).textContent = err.message;
     }
+  });
+  // the personal note's pages: one box each, in order
+  const pgf = $('#pagesForm', body), host = $('[data-pages]', pgf);
+  const readPages = () => [...host.querySelectorAll('textarea')].map((t) => t.value);
+  const drawPages = (list, focus = -1) => {
+    host.innerHTML = list.map((t, i) => `
+      <div class="field page-edit">
+        <div class="page-head"><label for="pg${i}">Page ${i + 1}</label><span class="hint" data-count>${t.length} / 400</span>
+          <button class="adm-icon" type="button" data-page-up="${i}" title="Move up" aria-label="Move page ${i + 1} up" ${i ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button class="adm-icon" type="button" data-page-down="${i}" title="Move down" aria-label="Move page ${i + 1} down" ${i < list.length - 1 ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+          <button class="adm-icon danger" type="button" data-page-del="${i}" title="Remove" aria-label="Remove page ${i + 1}">${I.trash}</button></div>
+        <textarea id="pg${i}" rows="4" maxlength="400" placeholder="Write this page…">${esc(t)}</textarea>
+      </div>`).join('');
+    $('[data-page-add]', pgf).disabled = list.length >= 20;
+    if (focus >= 0) $(`#pg${focus}`, host)?.focus();
+  };
+  drawPages(u.pages);
+  host.addEventListener('input', (e) => { $('[data-count]', e.target.closest('.page-edit')).textContent = `${e.target.value.length} / 400`; });
+  pgf.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-page-add], [data-page-up], [data-page-down], [data-page-del]');
+    if (!b) return;
+    const list = readPages(), d = b.dataset;
+    if ('pageAdd' in d) return drawPages([...list, ''], list.length);
+    if ('pageDel' in d) { list.splice(Number(d.pageDel), 1); return drawPages(list); }
+    const i = Number(d.pageUp ?? d.pageDown), j = 'pageUp' in d ? i - 1 : i + 1;
+    [list[i], list[j]] = [list[j], list[i]];
+    drawPages(list, j);
+  });
+  pgf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('.form-error', pgf).textContent = '';
+    try {
+      const { user } = await api('/api/admin/users', { method: 'PATCH', body: { id: u.id, pages: readPages() } });
+      u.pages = user.pages;
+      drawPages(u.pages);
+      toast(u.pages.length ? `Personal note saved (${u.pages.length} page${u.pages.length === 1 ? '' : 's'})` : 'Saved. They have no personal note now');
+      await loadUsers();
+      refreshCurrent();
+    } catch (err) { $('.form-error', pgf).textContent = err.message; }
   });
   $('#linkForm', body).addEventListener('submit', async (e) => {
     e.preventDefault();

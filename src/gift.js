@@ -3,6 +3,7 @@
 // Words come from gift-config.js. Self-contained: builds its own DOM; styles live in gift.css.
 
 import { loadGiftConfig } from './gift-config.js';
+import { initPages, PAGES } from './pages.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -160,6 +161,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
   let visit = 0;       // changes on every open/close, so a step still waiting from before knows to stop
   let closing = false;
   let typing = null;
+  let personal = null; // the personal note (src/pages.js), if they have one
   const snd = (name, ...a) => { try { getSound()?.[name]?.(...a); } catch {} };
 
   function build() {
@@ -217,6 +219,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
           <p class="gf-to">to: ${esc(cfg.note.to)}</p>
           <div class="gf-textwrap"><p class="gf-ghost" aria-hidden="true"></p><p class="gf-text"></p></div>
           <p class="gf-from">from: ${esc(cfg.note.from)}</p>
+          ${cfg.pages ? `<button class="gf-personal" type="button">${PAGES.button}</button>` : ''}
           <div class="actions">${onMessage ? '<button class="b gf-writeback" data-tape="dots" type="button"><span class="word">write back ♡</span></button>' : ''}<button class="b gf-noteclose" data-tape="candy" type="button"><span class="word">close</span></button></div>
         </div>
       </div>
@@ -256,6 +259,10 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     root.querySelector('.gf-noteclose').addEventListener('click', hideNote);
     root.querySelector('.gf-notepop').addEventListener('click', (e) => { if (e.target.classList.contains('gf-notepop')) hideNote(); });
     root.querySelector('.gf-letter').addEventListener('click', () => typing?.finish());
+    if (cfg.pages) {
+      personal = initPages({ host: root, snd, burst, onEvent });
+      root.querySelector('.gf-personal').addEventListener('click', (e) => { e.stopPropagation(); hideNote(); setTimeout(() => open && !closing && personal.show(), 280); });
+    }
     if (onMessage) {
       root.querySelector('.gf-write').addEventListener('click', showReply);
       root.querySelector('.gf-writeback').addEventListener('click', (e) => { e.stopPropagation(); hideNote(); setTimeout(showReply, 280); });
@@ -271,8 +278,10 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     addEventListener('keydown', (e) => {
       if (!open) return;
       e.stopImmediatePropagation(); // the app's own shortcuts sleep while this is up
+      personal?.key(e.key);
       if (e.key === 'Escape') {
-        if (onMessage && !root.querySelector('.gf-msgpop').hidden) hideReply();
+        if (personal?.open) personal.hide();
+        else if (onMessage && !root.querySelector('.gf-msgpop').hidden) hideReply();
         else if (!root.querySelector('.gf-notepop').hidden) hideNote();
         else close();
       }
@@ -297,6 +306,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     root.querySelector('.gf-box').disabled = false;
     root.querySelector('.gf-bqsvg').replaceChildren();
     root.querySelector('.gf-notepop').hidden = true;
+    personal?.reset();
     root.classList.remove('opened', 'low', 'high');
     root.querySelector('.gf-petals').replaceChildren();
     onOpen();

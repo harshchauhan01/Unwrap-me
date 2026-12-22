@@ -15,6 +15,17 @@ export function cleanNote(n = {}) {
   return { to: clip(n.to, 60), text: String(n.text ?? '').replace(/\r\n/g, '\n').trim().slice(0, 2000), from: clip(n.from, 60) };
 }
 
+export const MAX_PAGES = 20, PAGE_LENGTH = 400;
+/** The pages of a personal note, from the admin: empty ones are dropped. */
+export function cleanPages(v) {
+  if (!Array.isArray(v) || v.some((p) => typeof p !== 'string')) throw new HttpError(400, 'bad pages');
+  const pages = v.map((p) => p.replace(/\r\n/g, '\n').trim()).filter(Boolean);
+  if (pages.length > MAX_PAGES) throw new HttpError(400, `up to ${MAX_PAGES} pages`);
+  const long = pages.findIndex((p) => p.length > PAGE_LENGTH);
+  if (long >= 0) throw new HttpError(400, `page ${long + 1} is too long: up to ${PAGE_LENGTH} characters`);
+  return pages;
+}
+
 export function checkUsername(raw) {
   const u = normName(raw);
   if (!/^[a-z0-9._-]{3,32}$/.test(u)) throw new HttpError(400, 'username: 3–32 letters, numbers, dots, dashes or underscores');
@@ -61,7 +72,7 @@ export function publicUser(u) {
   return {
     id: u.id, username: u.username, note: { to: u.note_to, text: u.note_text, from: u.note_from },
     createdAt: u.created_at, lastSeenAt: u.last_seen_at, lastActivity: u.last_activity ?? null, activityCount: Number(u.activity_count ?? 0), linkCount: Number(u.link_count ?? 0),
-    opensAt: u.opens_at ?? null, nickname: u.nickname || '',
+    opensAt: u.opens_at ?? null, nickname: u.nickname || '', pages: u.pages || [],
     saveMedia: !!u.save_media, mediaCount: Number(u.media_count ?? 0), mediaBytes: Number(u.media_bytes ?? 0),
   };
 }
