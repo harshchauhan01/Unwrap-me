@@ -1,11 +1,11 @@
 // Admin only. Saved photos and voice clips.
 //   GET    /api/admin/media[?userId=&kind=&limit=]  → { media: [...], totals: { count, bytes, limit } }  (newest first, no file data)
 //   DELETE /api/admin/media  { id }  or  { userId }  → deletes one, or everything saved for that person
-import { json, readJson, route, HttpError } from '../_lib/http.js';
-import { requireSession } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
-import { logActivity } from '../_lib/data.js';
-import { KINDS, publicMedia, totalLimit } from '../_lib/media.js';
+import { json, readJson, route, HttpError } from '../../_lib/http.js';
+import { requireSession } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
+import { logActivity } from '../../_lib/data.js';
+import { KINDS, publicMedia, totalLimit } from '../../_lib/media.js';
 
 export const GET = route(async (request) => {
   await requireSession(request, 'admin');

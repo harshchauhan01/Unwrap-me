@@ -2,15 +2,15 @@
 // Saves a photo or voice clip, only for a logged-in person the admin turned saving on for; for everyone
 // else it saves nothing ({ saved: false }). The x-unwrap-upload header can't be sent by another site
 // without a CORS preflight, which blocks cross-site uploads.
-import { json, route, HttpError } from './_lib/http.js';
-import { requireSession } from './_lib/auth.js';
-import { q } from './_lib/db.js';
-import { KINDS, MAX_FILE, totalLimit, baseMime } from './_lib/media.js';
-import { logActivity } from './_lib/data.js';
+import { json, route, HttpError } from '../_lib/http.js';
+import { requireOpen } from '../_lib/auth.js';
+import { q } from '../_lib/db.js';
+import { KINDS, MAX_FILE, totalLimit, baseMime } from '../_lib/media.js';
+import { logActivity } from '../_lib/data.js';
 
 export const POST = route(async (request) => {
   if (request.headers.get('x-unwrap-upload') !== '1') throw new HttpError(400, 'missing upload header');
-  const s = await requireSession(request);
+  const s = await requireOpen(request);
   if (s.role !== 'user' || !s.user.save_media) return json({ saved: false });
   const url = new URL(request.url);
   const kind = url.searchParams.get('kind');

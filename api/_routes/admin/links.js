@@ -3,11 +3,11 @@
 //   POST   /api/admin/links  { userId, expiresInDays, maxUses?, label? } → { link }   (null = never / no limit)
 //   PATCH  /api/admin/links  { id, maxUses }                   → { link }   changes the open limit (null = no limit)
 //   DELETE /api/admin/links  { id }                        → turns the link off
-import { json, readJson, route, HttpError } from '../_lib/http.js';
-import { requireSession } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
-import { logActivity } from '../_lib/data.js';
-import { newToken, hashToken, encryptToken, publicLink, checkMaxUses } from '../_lib/links.js';
+import { json, readJson, route, HttpError } from '../../_lib/http.js';
+import { requireSession } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
+import { logActivity } from '../../_lib/data.js';
+import { newToken, hashToken, encryptToken, publicLink, checkMaxUses } from '../../_lib/links.js';
 
 const limit = (v) => { try { return checkMaxUses(v); } catch (e) { throw new HttpError(400, e.message); } };
 

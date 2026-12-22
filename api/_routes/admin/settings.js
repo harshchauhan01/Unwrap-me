@@ -1,10 +1,10 @@
 // Admin only. The default note, for anyone without a personal one.
 //   GET /api/admin/settings                     → { defaultNote }
 //   PUT /api/admin/settings  { defaultNote }    → saves it
-import { json, readJson, route, HttpError } from '../_lib/http.js';
-import { requireSession } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
-import { cleanNote, getDefaultNote, logActivity } from '../_lib/data.js';
+import { json, readJson, route, HttpError } from '../../_lib/http.js';
+import { requireSession } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
+import { cleanNote, getDefaultNote, logActivity } from '../../_lib/data.js';
 
 export const GET = route(async (request) => {
   await requireSession(request, 'admin');

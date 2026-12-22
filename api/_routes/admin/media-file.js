@@ -1,7 +1,7 @@
 // Admin only. GET /api/admin/media-file?id=<id>[&download=1]  → the photo or voice clip itself
-import { route, HttpError } from '../_lib/http.js';
-import { requireSession } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
+import { route, HttpError } from '../../_lib/http.js';
+import { requireSession } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
 
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac' };
 

@@ -1,4 +1,4 @@
-import { track, upload, mediaOn, sendMessage } from './session.js'; // first: sends logged-out visitors to /login
+import { me, track, upload, mediaOn, sendMessage } from './session.js'; // first: sends logged-out visitors to /login
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from '/vendor/mediapipe/vision_bundle.mjs';
 import { Renderer } from './render.js';
 import { PAPERS, makePaper, makeCrinkle, drawSeam, Cover, scrapShape, ripShape } from './paper.js';
@@ -15,6 +15,8 @@ import { startRecorder, startVoiceRecorder, extFor } from './recorder.js';
 import { fakeCamera } from './fakecam.js';
 import { F } from './fonts.js';
 import { initGift } from './gift.js';
+import { locked } from './lock.js';
+import { initShop } from './shop.js';
 
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -120,7 +122,9 @@ function updateSafe() {
   safe.y = Math.max(0, -view.oy / s);
   // where the buttons start, in stage px: the sticker sheet keeps above them
   const bar = document.querySelector('.dock')?.getBoundingClientRect();
-  puffy.setSafe(safe.x, bar && bar.height ? (bar.top - view.oy) / s : Infinity);
+  const floor = bar && bar.height ? (bar.top - view.oy) / s : Infinity;
+  puffy.setSafe(safe.x, floor);
+  fx.floor = floor; // (and so does their name in the ta-da)
 }
 addEventListener('resize', updateSafe);
 const toStagePx = (cx, cy) => ({ x: (cx - view.ox) / view.s, y: (cy - view.oy) / view.s });
@@ -156,7 +160,7 @@ function setState(s) {
   $('#wrapBtn').disabled = !live;
   $('#frameBtn').disabled = s !== 'live';
   $('#stickersBtn').disabled = !live;
-  $('#rateBtn').disabled = $('#giftBtn').disabled = s !== 'live';
+  $('#rateBtn').disabled = $('#giftBtn').disabled = $('#exploreBtn').disabled = s !== 'live';
 }
 
 // the sheet of puffy stickers: slides in and out
@@ -231,6 +235,7 @@ function cameraTrouble(err) {
 }
 
 async function start() {
+  if (!(await me) || locked) return; // (not their day yet: src/lock.js)
   $('#startBtn').disabled = true;
   $('#startNote').textContent = 'waking up the camera…';
   try {
@@ -1202,10 +1207,21 @@ const gift = initGift({
     giftButtons();
   },
 });
+// "want to explore more?": the little shop (src/shop.js), if the admin picked items for this person
+let stateBeforeShop = 'live';
+const shop = initShop({
+  getSound: () => sound,
+  onEvent: (type, detail) => track(type, detail),
+  onOpen: () => { stateBeforeShop = state; setState('shop'); },
+  onClose: () => setState(stateBeforeShop),
+  onReady: () => giftButtons(),
+});
+$('#exploreBtn .word').textContent = shop.words.button;
 // "rate it" (until you have) and "see the gift": only while you're unwrapped, from the ta-da on
 function giftButtons() {
   $('#rateBtn').hidden = !revealed || gift.rating > 0;
   $('#giftBtn').hidden = !revealed;
+  $('#exploreBtn').hidden = !gift.opened || !shop.ready; // the last thing: once the present has been opened
   updateSafe(); // (the buttons may take another row)
 }
 // asked once per visit, after you've been unwrapped: when you close your card or video, or a while after the ta-da
@@ -1213,7 +1229,14 @@ function askRating(delay = 0) {
   if (giftAsked || !unwrappedOnce) return;
   setTimeout(() => { if (giftAsked || state !== 'live') return; giftAsked = true; gift.show(); }, delay);
 }
-if (params.has('gift')) gift.show(); // ?gift jumps straight to it (for trying it out)
+if (params.has('gift')) me.then((who) => who && !locked && gift.show()); // ?gift jumps straight to it (for trying it out)
+
+// their name on the present's tag and in the ta-da
+me.then((who) => {
+  if (!who?.name) return;
+  for (const p of PAPERS) p.tagFront = `to: ${who.name}`;
+  fx.name = who.name;
+});
 
 // ---- wiring --------------------------------------------------------------------------------
 
@@ -1226,6 +1249,7 @@ $('#photoBtn').addEventListener('click', () => {
 $('#cardBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state) && shot) openCard(); });
 
 $('#rateBtn').addEventListener('click', () => { if (state === 'live') gift.show('rate'); });
+$('#exploreBtn').addEventListener('click', () => { if (state === 'live') shop.show(); });
 $('#giftBtn').addEventListener('click', () => { if (state === 'live') gift.show('gift'); });
 
 // tap the photo strip while it hangs on the stage: opens it, ready to save

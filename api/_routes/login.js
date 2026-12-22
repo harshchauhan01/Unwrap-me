@@ -1,8 +1,8 @@
 // POST /api/login  { username, password }  → sets the session cookie
-import { json, readJson, route, sleep, HttpError } from './_lib/http.js';
-import { isAdminLogin, adminName, normName, verifyPassword, sessionCookie } from './_lib/auth.js';
-import { q } from './_lib/db.js';
-import { logActivity } from './_lib/data.js';
+import { json, readJson, route, sleep, HttpError } from '../_lib/http.js';
+import { isAdminLogin, adminName, normName, verifyPassword, sessionCookie } from '../_lib/auth.js';
+import { q } from '../_lib/db.js';
+import { logActivity } from '../_lib/data.js';
 
 export const POST = route(async (request) => {
   const { username, password } = await readJson(request);

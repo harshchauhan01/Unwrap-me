@@ -2,7 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "cleanUrls": true,
-  "rewrites": [{ "source": "/g/:token", "destination": "/api/magic?t=:token" }],
+  "rewrites": [
+    { "source": "/g/:token", "destination": "/api?__path=magic&t=:token" },
+    { "source": "/api/:path(.*)", "destination": "/api?__path=:path" }
+  ],
   "headers": [
     { "source": "/(models|vendor)/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=31536000, immutable" }] }
   ]

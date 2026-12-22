@@ -1,0 +1,96 @@
+/* ---- "want to explore more?": the little shop (see src/shop.js) ---- */
+#exploreBtn { position: absolute; top: max(18px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); z-index: 1; transform: rotate(2deg); animation: shIn .5s cubic-bezier(.34, 1.5, .64, 1) both; }
+@keyframes shIn { from { opacity: 0; transform: translateY(-30px) rotate(8deg); } to { opacity: 1; transform: rotate(2deg); } }
+
+.sh { z-index: 9; animation: shFade .25s ease both; }
+.sh.out { opacity: 0; transition: opacity .2s ease; animation: none; }
+@keyframes shFade { from { opacity: 0; } }
+.sh .paper-card { width: min(440px, 100%); text-align: center; transform: rotate(-.6deg); }
+.sh[data-view="shop"] .paper-card { width: min(760px, 100%); }
+.sh[data-view="cart"] .paper-card, .sh[data-view="address"] .paper-card { width: min(520px, 100%); }
+.sh h2:focus { outline: none; }
+.sh h2 { padding-bottom: 6px; }
+.sh .sub { line-height: 1.1; }
+.sh-scroll { max-height: calc(100dvh - 250px); overflow: auto; overscroll-behavior: contain; padding: 4px; }
+.sh-empty { margin: 20px 0; font: 600 24px/1.2 var(--hand); }
+
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; text-align: left; }
+.sh-item { display: flex; flex-direction: column; padding: 10px 10px 12px; background: #fffdf8; box-shadow: 0 3px 12px rgba(60, 30, 10, .16); }
+.sh-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: radial-gradient(circle at 25% 30%, rgba(195, 48, 58, .16) 1.6px, transparent 2.1px) 0 0 / 14px 14px, #f7ecd9; font-size: 54px; line-height: 1; }
+.sh-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sh-pic.small { width: 48px; height: 48px; aspect-ratio: auto; font-size: 26px; }
+.sh-item h3 { margin: 8px 0 0; font: 600 23px/1.1 var(--hand); overflow-wrap: anywhere; }
+.sh-item p { margin: 3px 0 0; font: 400 14px/1.35 var(--type); color: #6d5a4a; overflow-wrap: anywhere; }
+.sh-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 8px; }
+.sh strong { font: 400 18px/1 var(--type); color: #8f1f27; white-space: nowrap; }
+.sh-add, .sh-qty button { appearance: none; border: 1.5px solid #c3303a; background: none; color: #8f1f27; cursor: pointer; font: 600 19px/1 var(--hand); }
+.sh-add { min-height: 34px; padding: 4px 16px 6px; }
+.sh-add:hover, .sh-qty button:hover:not(:disabled) { background: #c3303a; color: #fffaf0; }
+.sh-qty { display: inline-flex; align-items: center; gap: 4px; }
+.sh-qty b { min-width: 22px; text-align: center; font: 400 17px/1 var(--type); }
+.sh-qty button { width: 34px; height: 34px; padding: 0; }
+.sh-qty button:disabled { opacity: .35; cursor: default; }
+.sh button:focus-visible, .sh input:focus-visible, .sh textarea:focus-visible { outline: 2px solid #c3303a; outline-offset: 2px; }
+
+.sh-lines { list-style: none; margin: 6px 0 0; padding: 0; text-align: left; }
+.sh-lines li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto minmax(64px, auto); align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1.5px dashed rgba(195, 48, 58, .3); }
+.sh-lines b { display: block; font: 600 22px/1.1 var(--hand); overflow-wrap: anywhere; }
+.sh-lines .sh-qty b { display: inline; font: 400 17px/1 var(--type); }
+.sh-lines small { font: 400 13px/1.3 var(--type); color: #6d5a4a; }
+.sh-lines strong { text-align: right; }
+.sh-total { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 0; font: 600 28px/1 var(--hand); }
+.sh-total strong { font-size: 23px; }
+
+.sh-form { text-align: left; }
+.sh-form label { display: block; margin-bottom: 12px; font: 600 21px/1.1 var(--hand); color: #8f1f27; }
+.sh-suggest { display: block; margin: 18px 0 2px; text-align: left; font: 600 22px/1.1 var(--hand); color: #8f1f27; }
+.sh-wish { margin: 14px 0 0; color: #6d5a4a; }
+.sh-wish b { display: block; font: 600 22px/1.2 var(--hand); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.sh-form input, .sh textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 0; border-bottom: 2px dashed rgba(195, 48, 58, .6); border-radius: 0; background: rgba(195, 48, 58, .05); color: var(--ink); font: 400 17px/1.35 var(--type); resize: none; }
+.sh-two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+.sh-err { min-height: 22px; margin: 0; text-align: center; font: 600 20px/1.1 var(--hand); color: #9c1f29; }
+.sh-form .actions { margin-top: 6px; }
+
+/* are you sure? ×3, then the message: each arrives its own way */
+.sh .paper-card[data-enter="drop"] { animation: shDrop .6s cubic-bezier(.34, 1.5, .64, 1) both; }
+.sh .paper-card[data-enter="shake"] { animation: shShake .75s ease both; }
+.sh .paper-card[data-enter="spin"] { animation: shSpin .85s cubic-bezier(.3, 1.35, .5, 1) both; }
+.sh .paper-card[data-enter="unfold"] { animation: shUnfold .7s cubic-bezier(.3, 1.3, .5, 1) both; transform-origin: top center; }
+@keyframes shDrop { from { opacity: 0; transform: translateY(-70vh) rotate(-14deg); } to { opacity: 1; transform: rotate(-.6deg); } }
+@keyframes shShake { 0%, 100% { transform: rotate(-.6deg); } 12% { transform: translateX(-18px) rotate(-5deg); } 28% { transform: translateX(18px) rotate(5deg) scale(1.04); } 44% { transform: translateX(-13px) rotate(-4deg) scale(1.04); } 60% { transform: translateX(10px) rotate(3deg); } 78% { transform: translateX(-5px) rotate(-2deg); } }
+@keyframes shSpin { from { opacity: 0; transform: rotate(-380deg) scale(.1); } 60% { opacity: 1; } to { opacity: 1; transform: rotate(-.6deg) scale(1); } }
+@keyframes shUnfold { from { opacity: 0; transform: perspective(900px) rotateX(-88deg); } to { opacity: 1; transform: perspective(900px) rotateX(0) rotate(-.6deg); } }
+.sh-dots { margin: 14px 0 0; font: 400 18px/1 var(--type); letter-spacing: 3px; color: var(--red); }
+.sh-msg { margin: 0; text-align: left; white-space: pre-line; overflow-wrap: anywhere; font: 600 25px/1.35 var(--hand); outline: none; }
+.sh-ask { margin: 16px 0 0; font: 600 27px/1.1 var(--hand); color: #8f1f27; }
+.sh { overflow-x: hidden; }
+.sh-heart { position: fixed; bottom: -50px; z-index: 1; pointer-events: none; font: 400 var(--s)/1 var(--type); opacity: 0; animation: shHeart var(--t) ease-out var(--d) both; }
+@keyframes shHeart { 0% { opacity: 0; transform: none; } 15% { opacity: .95; } 100% { opacity: 0; transform: translate(var(--x), -85vh) rotate(25deg); } }
+
+/* the bill: a till receipt */
+.sh[data-view="bill"] .paper-card { width: min(390px, 100%); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 95% 100%, 90% calc(100% - 9px), 85% 100%, 80% calc(100% - 9px), 75% 100%, 70% calc(100% - 9px), 65% 100%, 60% calc(100% - 9px), 55% 100%, 50% calc(100% - 9px), 45% 100%, 40% calc(100% - 9px), 35% 100%, 30% calc(100% - 9px), 25% 100%, 20% calc(100% - 9px), 15% 100%, 10% calc(100% - 9px), 5% 100%, 0 calc(100% - 9px)); padding-bottom: 32px; }
+.sh[data-view="bill"] .tape { display: none; }
+.sh[data-view="bill"] .sh-scroll { max-height: calc(100dvh - 150px); font: 400 15px/1.4 var(--type); }
+.sh-meta { margin: 0; color: #6d5a4a; }
+.sh-to { margin: 12px 0; padding: 10px 0; border: dashed rgba(42, 28, 20, .3); border-width: 1.5px 0; overflow-wrap: anywhere; }
+.sh table { width: 100%; border-collapse: collapse; text-align: left; }
+.sh td, .sh th { padding: 6px 0; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+.sh td + td, .sh tfoot td { padding-left: 12px; text-align: right; white-space: nowrap; }
+.sh td small { display: block; font-size: 13px; color: #6d5a4a; }
+.sh tfoot th, .sh tfoot td { padding-top: 12px; border-top: 1.5px dashed rgba(42, 28, 20, .3); font-size: 20px; color: #8f1f27; }
+.sh-paid { margin: 16px 0 4px; font: 600 26px/1.2 var(--hand); }
+.sh-paid b { color: var(--red); }
+
+@media (max-width: 640px) {
+  /* messages and hints move down a row, below the button */
+  .chrome:has(#exploreBtn:not([hidden])) #toast { top: calc(max(18px, env(safe-area-inset-top)) + 50px); }
+  .chrome:has(#exploreBtn:not([hidden])) .note { top: calc(max(18px, env(safe-area-inset-top)) + 100px); }
+  .sh.overlay { padding: 12px; }
+  .sh-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sh-item { padding: 8px; }
+  .sh-row { flex-wrap: wrap; }
+  .sh-lines li { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 10px; }
+  .sh-lines .sh-pic { width: 40px; height: 40px; }
+  .sh-lines li > strong { grid-column: 2 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { #exploreBtn, .sh, .sh .paper-card[data-enter] { animation: none; } }

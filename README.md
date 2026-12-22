@@ -9,6 +9,11 @@ gift → bouquet → note ending, a login, an admin panel and per-person notes.
 "Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
 and **see the gift ♡** sit at the end of the bottom buttons; they hide while wrapped up again. Once the present is open, it goes straight to the bouquet.
 
+Once the present has been opened, **want to explore more? ♡** appears in the top right corner (only for people the
+admin turned the shop on for, and picked items for): are you sure? (three times) → your message and "do you
+want to proceed?" → their items → cart → address → a bill, *paid by: the cuteness ♡* (your words).
+Nothing is charged. The other words and the currency are in `src/shop-config.js`.
+
 ## Who can use it
 
 - **Admin**: one account, set in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Logs in at `/login` and lands on
@@ -16,11 +21,14 @@ and **see the gift ♡** sit at the end of the bottom buttons; they hide while w
 - **People**: created only by the admin in the admin panel (no sign-up). Each gets a username, a secret word
   and their own note in the bouquet (or the default note).
 
-The admin panel (`/admin`) has a sidebar with five pages:
+The admin panel (`/admin`) has a sidebar with these pages:
 
 - **Overview**: people, logins this week, presents opened, average rating, recent activity.
 - **People**: add, edit and delete people. Click someone to open their panel (login, note, gift links,
   activity). A new secret word logs them out everywhere.
+  Under **Details → Their present** you can set the name on the wrapping (the gift tag and the ta-da), and,
+  if you want, **a day it opens**. Until then they only see a countdown, and the server gives out nothing (note,
+  shop…). Opening a gift link early doesn't use up one of its opens. Off by default.
 - **Gift links**: a private link per person, like `https://your-site/g/k3J9…`. Opening it logs them in and
   starts the app, with no login form. Pick when it expires (never, 1, 7, 30 or 90 days), copy it again any
   time, or turn it off. You can also limit how many times it can be opened (1, 3, 5, 10 or any number up to
@@ -29,7 +37,7 @@ The admin panel (`/admin`) has a sidebar with five pages:
   with `SESSION_SECRET`) are stored, so a copy of the database alone can't use them. Changing
   `SESSION_SECRET` keeps old links working but they can't be shown again.
 - **Memories**: photos and voice clips, saved only for people you turn saving on for (a switch in their
-  panel's Photos & voice tab, or when adding them; off by default). When it's on, every photo card and photo
+  panel's Photos tab, or when adding them; off by default). When it's on, every photo card and photo
   strip they make is saved, and their voice while they record a video. Their start screen tells them their
   photos and voice clips are saved. Their full videos stay on their device (too big for the free setup).
   Files live in the database (JPEG photos ~250 KB, voice ~6 KB a second); uploads stop at `MEDIA_LIMIT_MB`
@@ -38,6 +46,11 @@ The admin panel (`/admin`) has a sidebar with five pages:
 - **Messages**: what people write back. After opening their present they can tap "leave a message ♡" (or
   "write back ♡" on the note) and send you up to 1000 characters; it's saved with their rating. Unread ones
   show a count in the sidebar.
+- **Shop items**: pick a person, turn the shop on for them (it's off for everyone to begin with), then add what they can put in their cart (also in their panel's **Shop** tab).
+  "Paid by: …" on the bill is set here too, for everyone.
+- **Orders**: what people checked out with in the little shop, anything they suggested that wasn't in it, and the address they gave. Add each person's items
+  (name, price, emoji or picture, description), and the message shown before them, in their panel's **Shop** tab. Addresses are only shown to you, and
+  are deleted with the order or the person.
 - **Default note**: the note for anyone without their own, with a live preview.
 - **Activity**: everything people did, filterable by person and kind.
 
@@ -75,10 +88,13 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 |---|---|
 | `index.html`, `styles.css`, `src/app.js` … | the app (static files) |
 | `src/gift.js`, `gift.css`, `src/gift-config.js` | the rating → present → bouquet → note ending, and its words |
+| `src/lock.js`, `lock.css` | the countdown before someone's day |
+| `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |
 | `login.html`, `src/login.js`, `auth.css` | the login page |
 | `admin.html`, `src/admin.js`, `admin.css` | the admin panel |
 | `src/session.js` | sends logged-out visitors to `/login`, records activity |
-| `api/*.js` | the server (Vercel Functions): login, logout, me, note, activity, `magic` (gift links at `/g/…`), `media` (uploads), `admin/users`, `admin/links`, `admin/media`, `admin/media-file`, `admin/stats`, `admin/settings`, `admin/activity` |
+| `api/index.js` | the server as one Vercel Function (the free plan allows 12, counted per file); picks the route |
+| `api/_routes/` | the routes: login, logout, me, note, activity, `magic` (gift links at `/g/…`), `media` (uploads), `admin/users`, `admin/links`, `admin/media`, `admin/media-file`, `admin/stats`, `admin/settings`, `admin/activity`, `messages`, `admin/messages`, `shop`, `admin/shop`, `admin/orders` |
 | `api/_lib/` | database, sessions and passwords (scrypt), shared queries |
 | `dev.mjs`, `run.sh` | the local server, which runs the same `api/` code |
 | `docs/` | design notes |

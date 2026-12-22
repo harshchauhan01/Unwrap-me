@@ -65,6 +65,40 @@ const SCHEMA = [
      read_at TIMESTAMPTZ
    )`,
   `CREATE INDEX IF NOT EXISTS messages_created_idx ON messages (created_at DESC)`,
+  // "want to explore more?": the items the admin picked for each person, and what they checked out with
+  `CREATE TABLE IF NOT EXISTS shop_items (
+     id SERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     price NUMERIC(10, 2) NOT NULL,
+     emoji TEXT NOT NULL DEFAULT '',
+     image_mime TEXT,
+     image BYTEA,
+     version INTEGER NOT NULL DEFAULT 1
+   )`,
+  `CREATE INDEX IF NOT EXISTS shop_items_user_idx ON shop_items (user_id)`,
+  // the admin's message before the shop opens (empty = the one in src/shop-config.js)
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS shop_message TEXT NOT NULL DEFAULT ''`,
+  // the shop is only for the people the admin turns it on for
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS shop_on BOOLEAN NOT NULL DEFAULT false`,
+  // optional: the present stays shut until this moment (NULL = open any time)
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS opens_at TIMESTAMPTZ`,
+  // what they're called on the wrapping ('' = their username)
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname TEXT NOT NULL DEFAULT ''`,
+  // items is a copy, so a bill stays the same when the admin changes the shop later
+  `CREATE TABLE IF NOT EXISTS orders (
+     id BIGSERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     items JSONB NOT NULL,
+     total NUMERIC(12, 2) NOT NULL,
+     address JSONB NOT NULL,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     read_at TIMESTAMPTZ
+   )`,
+  // something they'd like that isn't in the shop
+  `ALTER TABLE orders ADD COLUMN IF NOT EXISTS suggestion TEXT NOT NULL DEFAULT ''`,
+  `CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC)`,
 ];
 
 async function connect() {

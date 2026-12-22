@@ -1,15 +1,15 @@
 // POST /api/messages  { text, stars? }  → { saved: true, id }
 // A message someone leaves back after opening their present. Saved for people (not the admin, who only
 // previews the app: { saved: false }). Up to 1000 characters, and at most 30 a day per person.
-import { json, readJson, route, HttpError } from './_lib/http.js';
-import { requireSession } from './_lib/auth.js';
-import { q } from './_lib/db.js';
-import { logActivity } from './_lib/data.js';
+import { json, readJson, route, HttpError } from '../_lib/http.js';
+import { requireOpen } from '../_lib/auth.js';
+import { q } from '../_lib/db.js';
+import { logActivity } from '../_lib/data.js';
 
 const MAX_TEXT = 1000;
 
 export const POST = route(async (request) => {
-  const s = await requireSession(request);
+  const s = await requireOpen(request);
   const body = await readJson(request);
   const text = String(body.text ?? '').replace(/\r\n/g, '\n').trim();
   if (!text) throw new HttpError(400, 'write something first');

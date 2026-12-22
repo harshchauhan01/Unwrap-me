@@ -1,10 +1,11 @@
-// Local dev server: serves the site's files and runs api/*.js the way Vercel does.
+// Local dev server: serves the site's files and runs api/index.js the way Vercel does.
 // Usage: node --env-file-if-exists=.env dev.mjs [port]   (or ./run.sh)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { join, normalize, extname, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, normalize, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as server from './api/index.js';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const PORT = Number(process.argv[2] || process.env.PORT || 5173);
@@ -20,14 +21,7 @@ const TYPES = {
 const PRIVATE = /^\/(\.|api\/|node_modules\/|docs\/|dev\.mjs$|run\.sh$|package(-lock)?\.json$|vercel\.json$)/;
 
 async function api(req, res, url) {
-  const name = url.pathname.replace(/\/+$/, '');
-  const file = join(ROOT, `${name}.js`);
-  if (!file.startsWith(join(ROOT, 'api') + sep) || name.split('/').some((p) => p.startsWith('_')) || !existsSync(file)) {
-    res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"not found"}');
-    return;
-  }
-  const mod = await import(pathToFileURL(file).href);
-  const handler = mod[req.method];
+  const handler = server[req.method];
   if (!handler) {
     res.writeHead(405, { 'content-type': 'application/json' }).end('{"error":"method not allowed"}');
     return;
@@ -69,7 +63,7 @@ function notFound(res) {
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || `${HOST}:${PORT}`}`);
   try {
-    // gift links, as vercel.json rewrites them: /g/<token> → /api/magic?t=<token>
+    // gift links, as vercel.json rewrites them: /g/<token> → the magic route
     const g = url.pathname.match(/^\/g\/([A-Za-z0-9_-]+)\/?$/);
     if (g) { url.pathname = '/api/magic'; url.search = `?t=${g[1]}`; }
     if (url.pathname.startsWith('/api/')) await api(req, res, url);

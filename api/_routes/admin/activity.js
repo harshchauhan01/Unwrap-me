@@ -1,7 +1,7 @@
 // Admin only. GET /api/admin/activity?username=&limit=  → { activity: [...] }, newest first
-import { json, route } from '../_lib/http.js';
-import { requireSession, normName } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
+import { json, route } from '../../_lib/http.js';
+import { requireSession, normName } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
 
 export const GET = route(async (request) => {
   await requireSession(request, 'admin');

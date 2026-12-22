@@ -1,12 +1,12 @@
 // Admin only. People who can log in.
 //   GET    /api/admin/users                                   → { users: [...] }
 //   POST   /api/admin/users  (also takes saveMedia: true)  { username, password, note }      → creates someone
-//   PATCH  /api/admin/users  { id, username?, password?, note?, saveMedia? } → changes them (a new password logs them out)
+//   PATCH  /api/admin/users  { id, username?, password?, note?, saveMedia?, opensAt?, nickname? } → changes them (a new password logs them out)
 //   DELETE /api/admin/users  { id }                            → removes them (their activity stays)
-import { json, readJson, route, HttpError } from '../_lib/http.js';
-import { requireSession, hashPassword } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
-import { checkUsername, checkPassword, cleanNote, publicUser, logActivity } from '../_lib/data.js';
+import { json, readJson, route, HttpError } from '../../_lib/http.js';
+import { requireSession, hashPassword } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
+import { checkUsername, checkPassword, checkOpensAt, cleanNote, publicUser, logActivity } from '../../_lib/data.js';
 
 const LIST = `
   SELECT u.*, a.last_activity, COALESCE(a.n, 0) AS activity_count, COALESCE(l.n, 0) AS link_count,
@@ -57,10 +57,13 @@ export const PATCH = route(async (request) => {
   const username = body.username != null ? checkUsername(body.username) : u.username;
   const hash = body.password ? await hashPassword(checkPassword(body.password)) : u.password_hash;
   const note = body.note ? cleanNote(body.note) : { to: u.note_to, text: u.note_text, from: u.note_from };
+  const opensAt = body.opensAt !== undefined ? checkOpensAt(body.opensAt) : u.opens_at; // (null: open any time)
+  const nickname = body.nickname !== undefined ? String(body.nickname ?? '').replace(/\s+/g, ' ').trim().slice(0, 22) : u.nickname;
   const saveMedia = typeof body.saveMedia === 'boolean' ? body.saveMedia : !!u.save_media;
   try {
-    const [nu] = await q('UPDATE users SET username = $2, password_hash = $3, note_to = $4, note_text = $5, note_from = $6, save_media = $7 WHERE id = $1 RETURNING *',
-      [u.id, username, hash, note.to, note.text, note.from, saveMedia]);
+    const [nu] = await q('UPDATE users SET username = $2, password_hash = $3, note_to = $4, note_text = $5, note_from = $6, save_media = $7, opens_at = $8, nickname = $9 WHERE id = $1 RETURNING *',
+      [u.id, username, hash, note.to, note.text, note.from, saveMedia, opensAt, nickname]);
+    if (body.opensAt !== undefined) await logActivity(admin, opensAt ? 'admin_lock' : 'admin_unlock', { username, opensAt });
     if (username !== u.username) await q('UPDATE activity SET username = $2 WHERE username = $1 AND role = $3', [u.username, username, 'user']);
     if (saveMedia !== !!u.save_media) await logActivity(admin, saveMedia ? 'admin_media_on' : 'admin_media_off', { username });
     if (body.username != null || body.password || body.note) await logActivity(admin, 'admin_update_user', { username, password: !!body.password, note: !!body.note });

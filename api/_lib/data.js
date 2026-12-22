@@ -22,6 +22,16 @@ export function checkUsername(raw) {
   return u;
 }
 
+/** The day a present opens, from the admin: null (any time), or a moment from now up to two years ahead. */
+export function checkOpensAt(v) {
+  if (v == null || v === '') return null;
+  const d = new Date(v);
+  if (typeof v !== 'string' || Number.isNaN(d.getTime())) throw new HttpError(400, 'pick a date and time');
+  if (d <= new Date()) throw new HttpError(400, 'pick a time that\'s still to come');
+  if (d - Date.now() > 2 * 366 * 86400000) throw new HttpError(400, 'that\'s too far away: up to two years');
+  return d.toISOString();
+}
+
 export function checkPassword(raw) {
   const p = String(raw ?? '');
   if (p.length < 6 || p.length > 128) throw new HttpError(400, 'password: 6–128 characters');
@@ -51,6 +61,7 @@ export function publicUser(u) {
   return {
     id: u.id, username: u.username, note: { to: u.note_to, text: u.note_text, from: u.note_from },
     createdAt: u.created_at, lastSeenAt: u.last_seen_at, lastActivity: u.last_activity ?? null, activityCount: Number(u.activity_count ?? 0), linkCount: Number(u.link_count ?? 0),
+    opensAt: u.opens_at ?? null, nickname: u.nickname || '',
     saveMedia: !!u.save_media, mediaCount: Number(u.media_count ?? 0), mediaBytes: Number(u.media_bytes ?? 0),
   };
 }

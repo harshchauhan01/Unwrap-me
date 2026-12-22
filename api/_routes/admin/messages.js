@@ -2,10 +2,10 @@
 //   GET    /api/admin/messages[?userId=&limit=]  → { messages: [...], unread }   newest first
 //   PATCH  /api/admin/messages  { ids: [..] } or { all: true }  → marks them read
 //   DELETE /api/admin/messages  { id }  → deletes one
-import { json, readJson, route, HttpError } from '../_lib/http.js';
-import { requireSession } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
-import { logActivity } from '../_lib/data.js';
+import { json, readJson, route, HttpError } from '../../_lib/http.js';
+import { requireSession } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
+import { logActivity } from '../../_lib/data.js';
 
 const pub = (m) => ({
   id: Number(m.id), userId: m.user_id, username: m.username, text: m.text, stars: m.stars == null ? null : Number(m.stars),

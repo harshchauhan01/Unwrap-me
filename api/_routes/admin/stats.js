@@ -1,7 +1,7 @@
 // Admin only. GET /api/admin/stats  → the numbers on the Overview page
-import { json, route } from '../_lib/http.js';
-import { requireSession } from '../_lib/auth.js';
-import { q } from '../_lib/db.js';
+import { json, route } from '../../_lib/http.js';
+import { requireSession } from '../../_lib/auth.js';
+import { q } from '../../_lib/db.js';
 
 export const GET = route(async (request) => {
   await requireSession(request, 'admin');

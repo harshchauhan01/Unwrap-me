@@ -1,7 +1,7 @@
 // POST /api/activity  { type, detail? }  → records something the logged-in person did
-import { json, readJson, route, HttpError } from './_lib/http.js';
-import { requireSession } from './_lib/auth.js';
-import { logActivity } from './_lib/data.js';
+import { json, readJson, route, HttpError } from '../_lib/http.js';
+import { requireSession } from '../_lib/auth.js';
+import { logActivity } from '../_lib/data.js';
 
 export const POST = route(async (request) => {
   const s = await requireSession(request);

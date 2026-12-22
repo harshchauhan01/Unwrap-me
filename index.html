@@ -23,6 +23,8 @@
   <script>try { const f = new URLSearchParams(location.search).get('font') || localStorage.getItem('uw-font'); document.documentElement.dataset.font = f || 'script'; } catch { document.documentElement.dataset.font = 'script'; }</script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/gift.css">
+  <link rel="stylesheet" href="/shop.css">
+  <link rel="stylesheet" href="/lock.css">
 </head>
 <body data-state="start" data-frame="wide">
   <canvas id="stage"></canvas>
@@ -43,6 +45,7 @@
   <div class="chrome">
     <div id="recBadge" class="rec"><i></i>rec <span id="recTime">0:00</span></div>
     <div id="toast"></div>
+    <button id="exploreBtn" class="b" data-tape="candy" hidden><span class="word"></span></button>
     <aside id="hint" class="note"><p id="hintText"></p></aside>
     <div class="bottombar">
       <div class="dock">

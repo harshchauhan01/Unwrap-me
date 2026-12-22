@@ -1,5 +1,7 @@
 // The admin panel: a sidebar and pages (overview, people, gift links, default note, activity),
 // a side panel for each person, and gift links that log someone in with one click.
+import { money, SHOP } from './shop-config.js';
+
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,6 +27,7 @@ const I = {
   open: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   image: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  bag: '<svg viewBox="0 0 24 24"><path d="M5 8h14l1 12H4z"/><path d="M9 8V7a3 3 0 0 1 6 0v1"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
 };
 
@@ -98,6 +101,7 @@ function toast(msg, type = 'ok') {
 
 const ACT = {
   login: ['🔑', 'logged in'],
+  peek_early: ['👀', 'tried to peek before the day'],
   camera_on: ['📷', 'turned on the camera'],
   tada: ['✨', 'got unwrapped'],
   record: ['🎬', 'recorded a video'],
@@ -110,6 +114,15 @@ const ACT = {
   note_read: ['💌', 'read their note'],
   message_open: ['✏️', 'started writing a message'],
   message_sent: ['💬', 'left you a message'],
+  shop_open: ['🛍️', 'explored more'],
+  shop_order: ['🧾', 'checked out'],
+  admin_add_item: ['🛍️', 'added a shop item for'],
+  admin_shop_message: ['💌', 'changed the shop message for'],
+  admin_shop_on: ['🟢', 'turned on the shop for'],
+  admin_shop_off: ['⚪', 'turned off the shop for'],
+  admin_paid_by: ['🧾', 'changed who pays the bills to'],
+  admin_delete_item: ['🗑️', 'removed a shop item of'],
+  admin_delete_order: ['🗑️', 'deleted an order of'],
   admin_delete_message: ['🗑️', 'deleted a message from'],
   saved_photo: ['📸', 'had a photo saved'],
   saved_strip: ['🎞️', 'had a photo strip saved'],
@@ -119,6 +132,8 @@ const ACT = {
   admin_delete_media: ['🗑️', 'deleted saved memories of'],
   admin_create_user: ['➕', 'added'],
   admin_update_user: ['✏️', 'edited'],
+  admin_lock: ['🔒', 'set the opening day for'],
+  admin_unlock: ['🔓', 'removed the opening day for'],
   admin_delete_user: ['🗑️', 'removed'],
   admin_update_default_note: ['💌', 'changed the default note'],
   admin_create_link: ['🔗', 'created a gift link for'],
@@ -127,14 +142,15 @@ const ACT = {
 };
 const ACT_GROUPS = {
   '': 'All activity',
-  logins: 'Logins', ratings: 'Ratings', gifts: 'Presents & notes', messages: 'Messages', app: 'In the app', memories: 'Saved memories', admin: 'Your changes',
+  logins: 'Logins', ratings: 'Ratings', gifts: 'Presents & notes', messages: 'Messages', shop: 'Shop & orders', app: 'In the app', memories: 'Saved memories', admin: 'Your changes',
 };
 const inGroup = (a, g) => !g
   || (g === 'logins' && a.type === 'login')
   || (g === 'ratings' && a.type.startsWith('rating'))
   || (g === 'gifts' && ['gift_open', 'gift_skip', 'note_read'].includes(a.type))
-  || (g === 'app' && ['camera_on', 'tada', 'record', 'save_card', 'save_strip'].includes(a.type))
+  || (g === 'app' && ['peek_early', 'camera_on', 'tada', 'record', 'save_card', 'save_strip'].includes(a.type))
   || (g === 'memories' && a.type.startsWith('saved_'))
+  || (g === 'shop' && a.type.startsWith('shop_'))
   || (g === 'messages' && a.type.startsWith('message_'))
   || (g === 'admin' && a.role === 'admin');
 function describe(a) {
@@ -142,9 +158,14 @@ function describe(a) {
   const d = a.detail || {};
   let more = '';
   if (a.type === 'login' && d.via === 'link') more = ` with their gift link${d.of ? ` (open ${d.open} of ${d.of})` : d.open ? ` (open ${d.open})` : ''}`;
+  if (a.type === 'login' && d.early) more += ', before their day';
   if (a.type === 'rating' && d.stars) more = ` <span class="stars">${'★'.repeat(d.stars)}${'☆'.repeat(5 - d.stars)}</span>`;
   if (a.role === 'admin' && d.username) more = ` <b>${esc(d.username)}</b>`;
+  if (a.type === 'shop_order') more = ` <span class="faint">${esc(d.count)} item${d.count === 1 ? '' : 's'}, ${esc(money(d.total))}${d.suggested ? ', with a suggestion' : ''}</span>`;
+  if (a.type === 'admin_paid_by') more = ` “${esc(d.text)}”`;
+  if (a.type.endsWith('_item') && d.name) more += ` (${esc(d.name)})`;
   if (a.type === 'admin_update_user') more += [d.password && ' (new secret word)', d.note && ' (note)'].filter(Boolean).join('');
+  if (a.type === 'admin_lock' && d.opensAt) more += ` (${esc(fmtTime(d.opensAt))})`;
   if (a.type === 'admin_delete_media' && d.count) more += ` (${d.count})`;
   if (a.type.startsWith('saved_') && d.size) more = ` <span class="faint">${fmtBytes(d.size)}</span>`;
   if (a.type === 'admin_create_link') more += ` (${d.days ? `${d.days} day${d.days > 1 ? 's' : ''}` : 'never expires'}${d.maxUses ? `, ${d.maxUses} open${d.maxUses > 1 ? 's' : ''}` : ''})`;
@@ -270,7 +291,7 @@ const views = {
       const list = data.users.filter((u) => u.username.includes(filter.toLowerCase()) || (u.note.to || '').toLowerCase().includes(filter.toLowerCase()));
       $('#peopleRows').innerHTML = list.map((u) => `
         <tr data-open-person="${u.id}" style="cursor:pointer">
-          <td><div class="who">${avatar(u.username)}<span><b>${esc(u.username)}${u.saveMedia ? ` <span class="badge green" title="Their photos and voice clips are saved" style="margin-left:4px">${u.mediaCount ? `${u.mediaCount} saved` : 'Saving'}</span>` : ''}</b><small>Added ${esc(fmtDate(u.createdAt))}</small></span></div></td>
+          <td><div class="who">${avatar(u.username)}<span><b>${esc(u.username)}${u.saveMedia ? ` <span class="badge green" title="Their photos and voice clips are saved" style="margin-left:4px">${u.mediaCount ? `${u.mediaCount} saved` : 'Saving'}</span>` : ''}${isLocked(u) ? ` <span class="badge amber" title="Their present stays shut until then" style="margin-left:4px">Opens ${esc(fmtTime(u.opensAt))}</span>` : ''}</b><small>Added ${esc(fmtDate(u.createdAt))}</small></span></div></td>
           <td class="hide-sm">${u.note.text ? '<span class="badge blue">Personal note</span>' : '<span class="badge gray">Default note</span>'}</td>
           <td class="hide-sm">${u.linkCount ? `<span class="badge green">${u.linkCount} active</span>` : '<span class="badge gray">None</span>'}</td>
           <td>${u.lastSeenAt ? esc(ago(u.lastSeenAt)) : '<span class="faint">Never</span>'}</td>
@@ -442,6 +463,9 @@ document.addEventListener('change', (e) => {
   if (!box.hidden) box.focus();
 });
 const opensText = (l) => `Opened ${l.useCount}${l.maxUses ? ` of ${l.maxUses}` : ''} time${(l.maxUses || l.useCount) === 1 ? '' : 's'}`;
+const isLocked = (u) => !!u.opensAt && new Date(u.opensAt) > new Date();
+// a moment as <input type="datetime-local"> wants it: this computer's own time
+const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 function linkBadge(l) {
   if (l.expired) return '<span class="badge red">Expired</span>';
   if (l.usedUp) return '<span class="badge amber">Used up</span>';
@@ -511,7 +535,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
     <div class="who" style="margin-bottom:18px">${avatar(u.username, 'style="width:42px;height:42px;font-size:16px"')}<span><b style="font-size:16px">${esc(u.username)}</b><small>Added ${esc(fmtDate(u.createdAt))} · ${u.lastSeenAt ? `seen ${esc(ago(u.lastSeenAt)).toLowerCase()}` : 'hasn’t opened it yet'}</small></span></div>
     ${extra.created ? `<div class="callout success" style="margin-bottom:18px">${I.check}<span><b>${esc(u.username)} is ready.</b> ${extra.link ? 'Copy their gift link below and send it to them.' : 'Send them their login details, or create a gift link.'}</span></div>` : ''}
     <div class="tabs" role="tablist">
-      ${[['account', 'Login'], ['note', 'Note'], ['links', 'Gift links'], ['media', 'Photos & voice'], ['messages', 'Messages'], ['activity', 'Activity']].map(([k, t]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}
+      ${[['account', 'Details'], ['note', 'Note'], ['links', 'Gift links'], ['media', 'Photos'], ['messages', 'Messages'], ['shop', 'Shop'], ['activity', 'Activity']].map(([k, t]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}
     </div>
     <div class="tab-panel" data-panel="account">
       ${extra.password ? `<div class="field" style="margin-bottom:18px"><span class="field-label">Login details (shown once)</span><div class="linkbox"><code>${esc(location.origin)}/login · ${esc(u.username)} · ${esc(extra.password)}</code><button class="btn btn-secondary btn-sm" type="button" data-copy-text="${esc(loginMessage(u.username, extra.password))}">${I.copy}Copy message</button></div></div>` : ''}
@@ -521,9 +545,17 @@ async function openPerson(id, tab = 'account', extra = {}) {
         <p class="form-error" role="alert"></p>
         <div class="form-foot"><button class="btn btn-primary" type="submit">Save</button></div>
       </form>
+      <form class="form form-section" id="presentForm" style="margin-top:26px" novalidate>
+        <h3>Their present</h3>
+        <div class="field"><label for="eNick">Name on the wrapping</label><input id="eNick" name="nickname" maxlength="22" value="${esc(u.nickname)}" placeholder="${esc(u.username)}"><span class="hint">On the gift tag (“to: …”) and in the ta-da. Empty = the name they log in with.</span></div>
+        <label class="switch"><input type="checkbox" name="lock" ${isLocked(u) ? 'checked' : ''}><span class="track" aria-hidden="true"></span><span><b>Keep it shut until a day you pick</b><small>If they come early they see a countdown. Nothing inside can be seen before then. Off = they can open it any time.</small></span></label>
+        <div class="field" data-lock-when ${isLocked(u) ? '' : 'hidden'}><label for="eOpens">Opens on (your time)</label><input id="eOpens" name="opensAt" type="datetime-local" value="${isLocked(u) ? localInput(new Date(u.opensAt)) : ''}"></div>
+        <p class="form-error" role="alert"></p>
+        <div class="form-foot"><button class="btn btn-primary" type="submit">Save</button></div>
+      </form>
       <div class="form-section" style="margin-top:26px">
         <h3>Danger zone</h3>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="muted">Remove ${esc(u.username)}, turn off their gift links and delete their saved photos and voice clips. Their activity stays.</span><button class="btn btn-danger btn-sm" type="button" data-delete-person="${u.id}">${I.trash}Delete</button></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="muted">Remove ${esc(u.username)}, turn off their gift links and delete their saved photos, voice clips, messages, shop items and orders. Their activity stays.</span><button class="btn btn-danger btn-sm" type="button" data-delete-person="${u.id}">${I.trash}Delete</button></div>
       </div>
     </div>
     <div class="tab-panel" data-panel="note">
@@ -554,6 +586,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
       <div id="personMedia" style="margin-top:18px"></div>
     </div>
     <div class="tab-panel" data-panel="messages"><div id="personMessages"></div></div>
+    <div class="tab-panel" data-panel="shop"><div id="personShop"></div></div>
     <div class="tab-panel" data-panel="activity"><div id="personActivity"></div></div>`);
 
   const showTab = (k) => {
@@ -563,6 +596,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
     if (k === 'activity') drawPersonActivity(u);
     if (k === 'media') drawPersonMedia(u);
     if (k === 'messages') drawPersonMessages(u);
+    if (k === 'shop') drawPersonShop(u).catch((err) => { const h = $('#personShop'); if (h) h.textContent = err.message; });
   };
   $$('[role=tab]', body).forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   showTab(tab);
@@ -582,6 +616,31 @@ async function openPerson(id, tab = 'account', extra = {}) {
     } catch (err) {
       $('.form-error', f).textContent = err.message;
     }
+  });
+  const pf = $('#presentForm', body);
+  pf.elements.lock.addEventListener('change', () => {
+    $('[data-lock-when]', pf).hidden = !pf.elements.lock.checked;
+    if (!pf.elements.lock.checked || pf.elements.opensAt.value) return;
+    // a first guess: the coming Christmas morning
+    const now = new Date(), xmas = new Date(now.getFullYear(), 11, 25);
+    if (xmas <= now) xmas.setFullYear(xmas.getFullYear() + 1);
+    pf.elements.opensAt.value = localInput(xmas);
+  });
+  pf.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('.form-error', pf).textContent = '';
+    const on = pf.elements.lock.checked, v = pf.elements.opensAt.value;
+    if (on && !v) { $('.form-error', pf).textContent = 'Pick a date and time'; return; }
+    try {
+      const was = isLocked(u) ? localInput(new Date(u.opensAt)) : '';
+      const b = { id: u.id, nickname: pf.elements.nickname.value };
+      if ((on ? v : '') !== was) b.opensAt = on ? new Date(v).toISOString() : null;
+      const { user } = await api('/api/admin/users', { method: 'PATCH', body: b });
+      Object.assign(u, { opensAt: user.opensAt, nickname: user.nickname });
+      pf.elements.nickname.value = user.nickname;
+      toast(isLocked(u) ? `Opens ${fmtTime(u.opensAt)}` : 'Saved. They can open it any time');
+      refreshCurrent();
+    } catch (err) { $('.form-error', pf).textContent = err.message; }
   });
   const nf = $('#noteForm', body);
   nf.addEventListener('input', () => {
@@ -734,6 +793,188 @@ async function drawPersonMessages(u) {
   markShownRead(messages);
 }
 
+// ---- the shop: each person's items, and what they checked out with ------------------------------------
+async function loadNewOrders() {
+  const { unread } = await api('/api/admin/orders?limit=1');
+  $('#navOrders').textContent = unread || '';
+}
+const addressText = (a) => [a.name, a.line, [a.city, a.pin].filter(Boolean).join(' '), a.phone].filter(Boolean).join('\n');
+function orderItem(o, showWho = true) {
+  return `<div class="msg${o.readAt ? '' : ' unread'}">
+    ${showWho ? avatar(o.username) : ''}
+    <div class="body">
+      <div class="head"><b>${showWho ? `${esc(o.username)} · ` : ''}No. ${String(o.id).padStart(4, '0')}</b><time datetime="${esc(o.createdAt)}" title="${esc(fmtTime(o.createdAt))}">${esc(ago(o.createdAt))}</time>${o.readAt ? '' : '<span class="new">New</span>'}</div>
+      <ul class="order-lines">${o.items.map((i) => `<li><span>${i.emoji ? `${esc(i.emoji)} ` : ''}${esc(i.name)} <span class="faint">× ${esc(i.qty)}</span></span><span>${esc(money(i.price * i.qty))}</span></li>`).join('')}<li class="sum"><span>Total</span><span>${esc(money(o.total))}</span></li></ul>
+      ${o.suggestion ? `<div class="order-wish"><b>They also suggested</b>${esc(o.suggestion)}</div>` : ''}
+      <p class="order-to">${esc(addressText(o.address))}</p>
+    </div>
+    <div class="acts">
+      <button class="adm-icon" type="button" data-copy-address="${esc(addressText(o.address))}" title="Copy address" aria-label="Copy address">${I.copy}</button>
+      <button class="adm-icon danger" type="button" data-delete-order="${o.id}" title="Delete" aria-label="Delete order">${I.trash}</button>
+    </div>
+  </div>`;
+}
+document.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-copy-address]');
+  if (c) copy(c.dataset.copyAddress, 'Address copied');
+});
+function markOrdersSeen(list) {
+  const ids = list.filter((o) => !o.readAt).map((o) => o.id);
+  if (ids.length) setTimeout(() => api('/api/admin/orders', { method: 'PATCH', body: { ids } }).then((r) => { $('#navOrders').textContent = r.unread || ''; }).catch(() => {}), 1200);
+}
+
+views.orders = async function ordersView(root) {
+  header('Orders', 'What people checked out with, and where to send it');
+  root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
+  await loadUsers();
+  const { orders } = await api('/api/admin/orders?limit=300');
+  root.innerHTML = `<div class="card">${orders.length
+    ? `<div class="msg-list">${orders.map((o) => orderItem(o)).join('')}</div>`
+    : empty(I.bag, 'No orders yet', 'Pick items for someone on the Shop items page. When they check out, it shows up here.', '<a class="btn btn-secondary" href="#/shop">Go to shop items</a>')}</div>`;
+  markOrdersSeen(orders);
+};
+
+// a picture from their computer, made small (at most 800 px, JPEG) so it fits in the database
+async function smallPicture(file) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error('That picture can’t be read. Try a JPEG or PNG.'); });
+  const k = Math.min(1, 800 / Math.max(img.width, img.height));
+  const cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(img.width * k)), height: Math.max(1, Math.round(img.height * k)) });
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, cv.width, cv.height);
+  c.drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.82);
+}
+
+async function drawPersonShop(u, editing = null, host = $('#personShop')) {
+  if (!host) return;
+  const [{ on, items, message }, { orders }] = await Promise.all([api(`/api/admin/shop?userId=${u.id}`), api(`/api/admin/orders?userId=${u.id}`)]);
+  if (!host.isConnected) return;
+  const it = items.find((i) => i.id === editing);
+  const status = (isOn) => (!isOn ? `Off: ${u.username} can’t see any of this.` : items.length ? `On: ${u.username} sees it after opening their present.` : 'On, but it stays hidden until you add an item.');
+  host.innerHTML = `
+    <div class="save-box" style="margin-bottom:16px"><label class="switch"><input type="checkbox" name="shopOn" ${on ? 'checked' : ''}><span class="track"></span><span><b>Show the shop to ${esc(u.username)}</b><small data-shop-status>${esc(status(on))}</small></span></label></div>
+    <form class="form shop-form" id="shopMsgForm" style="margin-bottom:16px">
+      <div class="field"><label for="sMsg">Message before the shop</label><textarea id="sMsg" name="message" maxlength="1000" rows="4" style="min-height:96px" placeholder="${esc(SHOP.message.text)}">${esc(message)}</textarea><span class="hint">Shown after “are you sure?”, followed by “${esc(SHOP.message.ask)}”. Empty = the usual message, shown in grey.</span></div>
+      <p class="form-error" role="alert"></p>
+      <div class="form-foot"><button class="btn btn-primary" type="submit">Save message</button></div>
+    </form>
+    <form class="form shop-form" id="itemForm" autocomplete="off">
+      <div class="field"><span class="field-label">${it ? `Edit ${esc(it.name)}` : 'Add an item'}</span><span class="hint">Only ${esc(u.username)} sees these, under “${esc(SHOP.button)}”, after opening their present.</span></div>
+      <div class="field"><label for="iName">Name</label><input id="iName" name="name" required maxlength="80" value="${esc(it?.name)}" placeholder="e.g. chocolate box"></div>
+      <div class="row-2">
+        <div class="field"><label for="iPrice">Price (${esc(SHOP.currency)})</label><input id="iPrice" name="price" type="number" inputmode="decimal" required min="0" max="9999999" step="0.01" value="${esc(it?.price)}"></div>
+        <div class="field"><label for="iEmoji">Emoji (if no picture)</label><input id="iEmoji" name="emoji" maxlength="16" value="${esc(it?.emoji)}" placeholder="🍫"></div>
+      </div>
+      <div class="field"><label for="iDesc">Description (optional)</label><input id="iDesc" name="description" maxlength="200" value="${esc(it?.description)}"></div>
+      <div class="field"><label for="iPic">Picture (optional)</label><input id="iPic" name="picture" type="file" accept="image/*">${it?.image ? '<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="noPicture" style="width:auto;height:auto"> Remove the current picture</label>' : ''}</div>
+      <p class="form-error" role="alert"></p>
+      <div class="form-foot">${it ? '<button class="btn btn-secondary" type="button" data-item-cancel>Cancel</button>' : ''}<button class="btn btn-primary" type="submit">${it ? 'Save item' : `${I.plus}Add item`}</button></div>
+    </form>
+    ${items.length ? `<div class="card shop-items">${items.map((i) => `
+      <div class="shop-item"><span class="shop-pic">${i.image ? `<img src="${esc(i.image)}" alt="">` : esc(i.emoji || '🎁')}</span>
+        <span class="shop-name"><b>${esc(i.name)}</b><small>${esc(money(i.price))}${i.description ? ` · ${esc(i.description)}` : ''}</small></span>
+        <button class="adm-icon" type="button" data-item-edit="${i.id}" title="Edit" aria-label="Edit ${esc(i.name)}">${I.edit}</button>
+        <button class="adm-icon danger" type="button" data-item-delete="${i.id}" title="Remove" aria-label="Remove ${esc(i.name)}">${I.trash}</button></div>`).join('')}</div>` : empty(I.bag, 'No items yet', `Add the first thing ${u.username} can pick.`)}
+    ${orders.length ? `<h3 class="shop-h">Orders</h3><div class="card msg-list">${orders.map((o) => orderItem(o, false)).join('')}</div>` : ''}`;
+  markOrdersSeen(orders);
+  $('[name=shopOn]', host).onchange = async (e) => {
+    const box = e.target;
+    box.disabled = true;
+    try {
+      const r = await api('/api/admin/shop', { method: 'PATCH', body: { userId: u.id, on: box.checked } });
+      $('[data-shop-status]', host).textContent = status(r.on);
+      toast(r.on ? `The shop is on for ${u.username}` : `The shop is off for ${u.username}`);
+    } catch (err) { box.checked = !box.checked; toast(err.message, 'error'); }
+    box.disabled = false;
+  };
+  const mf = $('#shopMsgForm', host);
+  mf.onsubmit = async (e) => {
+    e.preventDefault();
+    $('.form-error', mf).textContent = '';
+    try {
+      const r = await api('/api/admin/shop', { method: 'PATCH', body: { userId: u.id, message: mf.elements.message.value } });
+      mf.elements.message.value = r.message;
+      toast('Message saved');
+    } catch (err) { $('.form-error', mf).textContent = err.message; }
+  };
+  const f = $('#itemForm', host);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!f.reportValidity()) return;
+    const b = $('button[type=submit]', f);
+    b.disabled = true;
+    $('.form-error', f).textContent = '';
+    try {
+      const body = { name: f.elements.name.value, price: f.elements.price.value, emoji: f.elements.emoji.value, description: f.elements.description.value };
+      const file = f.elements.picture.files[0];
+      if (file) body.image = await smallPicture(file);
+      else if (f.elements.noPicture?.checked) body.image = null;
+      await api('/api/admin/shop', it ? { method: 'PATCH', body: { id: it.id, ...body } } : { method: 'POST', body: { userId: u.id, ...body } });
+      toast(it ? 'Item saved' : 'Item added');
+      await drawPersonShop(u, null, host);
+    } catch (err) {
+      $('.form-error', f).textContent = err.message;
+      b.disabled = false;
+    }
+  };
+  host.onclick = async (e) => {
+    if (e.target.closest('[data-item-cancel]')) return drawPersonShop(u, null, host);
+    const ed = e.target.closest('[data-item-edit]');
+    if (ed) { await drawPersonShop(u, Number(ed.dataset.itemEdit), host); $('#iName', host)?.focus(); return; }
+    const del = e.target.closest('[data-item-delete]');
+    if (!del) return;
+    const gone = items.find((i) => i.id === Number(del.dataset.itemDelete));
+    if (!(await confirmBox({ title: `Remove ${gone.name}?`, text: `${u.username} won’t see it any more. Past orders keep it.`, yes: 'Remove' }))) return;
+    try {
+      await api('/api/admin/shop', { method: 'DELETE', body: { id: gone.id } });
+      toast('Item removed');
+      await drawPersonShop(u, null, host);
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
+// the same, as a page of its own: pick a person, then add what they can choose from
+let shopFor = null;
+views.shop = async function shopView(root) {
+  header('Shop items', 'What each person can put in their cart, after “want to explore more?”');
+  root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
+  await loadUsers();
+  if (!data.users.length) {
+    root.innerHTML = `<div class="card">${empty(I.bag, 'Add a person first', 'Items are picked for one person at a time.', `<button class="btn btn-primary" type="button" data-add-person>${I.plus}Add person</button>`)}</div>`;
+    return;
+  }
+  if (!data.users.some((u) => u.id === shopFor)) shopFor = data.users[0].id;
+  root.innerHTML = `<div class="shop-page">
+    <div class="field" style="margin-bottom:16px"><label for="shopWho">Items for</label><select id="shopWho">${data.users.map((u) => `<option value="${u.id}" ${u.id === shopFor ? 'selected' : ''}>${esc(u.username)}</option>`).join('')}</select></div>
+    <div id="shopPage"></div>
+    <form class="form shop-form" id="paidForm" style="margin-top:26px">
+      <div class="field"><label for="paidBy">Bill is paid by</label><input id="paidBy" name="paidBy" maxlength="80"><span class="hint">Shown at the end of everyone’s bill as “paid by: …”. Empty = the cuteness ♡.</span></div>
+      <p class="form-error" role="alert"></p>
+      <div class="form-foot"><button class="btn btn-primary" type="submit">Save</button></div>
+    </form>
+  </div>`;
+  const pf = $('#paidForm');
+  pf.elements.paidBy.value = (await api(`/api/admin/shop?userId=${shopFor}`)).paidBy;
+  pf.onsubmit = async (e) => {
+    e.preventDefault();
+    $('.form-error', pf).textContent = '';
+    try {
+      pf.elements.paidBy.value = (await api('/api/admin/shop', { method: 'PATCH', body: { paidBy: pf.elements.paidBy.value } })).paidBy;
+      toast('Saved');
+    } catch (err) { $('.form-error', pf).textContent = err.message; }
+  };
+  const draw = async () => {
+    shopFor = Number($('#shopWho').value);
+    // a fresh box each time, so a slow answer for the last person can't land in this one
+    const box = document.createElement('div');
+    $('#shopPage').replaceChildren(box);
+    try { await drawPersonShop(data.users.find((u) => u.id === shopFor), null, box); } catch (err) { box.textContent = err.message; }
+  };
+  $('#shopWho').addEventListener('change', draw);
+  await draw();
+};
+
 // ---- memories: saved photos and voice clips ------------------------------------------------------
 function saveSwitch(on, userId) {
   return `<label class="switch">
@@ -789,7 +1030,7 @@ views.media = async function media(root) {
     $('#mList').innerHTML = list.length
       ? `<div class="gallery">${list.map((m) => mediaCard(m)).join('')}</div>`
       : empty(I.image, savers.length ? 'Nothing saved yet' : 'Saving is off for everyone',
-        savers.length ? 'Photos and voice clips appear here once they use the app.' : 'Open someone in People and turn on “Save their photos and voice clips” in the Photos & voice tab.',
+        savers.length ? 'Photos and voice clips appear here once they use the app.' : 'Open someone in People and turn on “Save their photos and voice clips” in the Photos tab.',
         savers.length ? '' : '<a class="btn btn-secondary" href="#/people">Go to People</a>');
   };
   $('#mWho').addEventListener('change', draw);
@@ -922,6 +1163,17 @@ document.addEventListener('click', async (e) => {
     } catch (err) { toast(err.message, 'error'); }
     return;
   }
+  const delOrder = t.closest('[data-delete-order]');
+  if (delOrder) {
+    if (!(await confirmBox({ title: 'Delete this order?', text: 'The items and the address are removed for good.', yes: 'Delete' }))) return;
+    try {
+      await api('/api/admin/orders', { method: 'DELETE', body: { id: Number(delOrder.dataset.deleteOrder) } });
+      toast('Order deleted');
+      delOrder.closest('.msg')?.remove();
+      loadNewOrders().catch(() => {});
+    } catch (err) { toast(err.message, 'error'); }
+    return;
+  }
   const lim = t.closest('[data-edit-limit]');
   if (lim) {
     const card = lim.closest('.card');
@@ -1007,7 +1259,8 @@ $('#logout').addEventListener('click', async () => {
   document.body.hidden = false;
   loadLinks().catch(() => {});
   loadMediaTotals().catch(() => {});
-  loadUnread().catch(() => {});
-  setInterval(() => loadUnread().catch(() => {}), 60000);
+  const news = () => { loadUnread().catch(() => {}); loadNewOrders().catch(() => {}); };
+  news();
+  setInterval(news, 60000);
   route();
 })();

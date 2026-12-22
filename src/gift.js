@@ -13,7 +13,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STAR = 'M12 2.6l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.4 6.1 20.7l1.3-6.6L2.5 9.5l6.6-.8z';
 
 // ---- the wrapped present (svg) ----------------------------------------------------------
-function giftSVG() {
+export function giftSVG() {
   return `
   <svg class="gb" viewBox="0 0 260 280" aria-hidden="true">
     <defs>
@@ -501,5 +501,5 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     }, 350);
   }
 
-  return { show, close, get open() { return open; }, get rating() { return rating; } };
+  return { show, close, get open() { return open; }, get rating() { return rating; }, get opened() { return opened; } };
 }

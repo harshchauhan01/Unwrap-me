@@ -101,6 +101,16 @@ export async function getSession(request) {
   return { username: user.username, role: 'user', user };
 }
 
+/** How long until this person may open their present, in ms (0 = now). */
+export const opensIn = (user) => (user?.opens_at ? Math.max(0, new Date(user.opens_at) - Date.now()) : 0);
+
+/** The session, if their present may be opened already; else a 423, so nothing can be seen early. */
+export async function requireOpen(request) {
+  const s = await requireSession(request);
+  if (opensIn(s.user) > 0) throw new HttpError(423, 'not yet! your present opens soon ♡');
+  return s;
+}
+
 /** The session, or a 401 (or 403 when a role is required and it's someone else). */
 export async function requireSession(request, role) {
   const s = await getSession(request);

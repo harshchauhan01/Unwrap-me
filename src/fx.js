@@ -563,13 +563,23 @@ export class FX {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const text = 'ta-da!';
-    const w = c.measureText(text).width;
+    let w = c.measureText(text).width;
+    // their name on a second line, smaller (a long one smaller still)
+    const name = this.name ? `${this.name}!` : '';
+    let nameSize = size * 0.62;
+    if (name) {
+      c.font = F.brush(nameSize);
+      const nw = c.measureText(name).width;
+      const fit = Math.min(1, (w * 1.15) / nw);
+      nameSize *= fit;
+      w = Math.max(w, nw * fit);
+    }
     // always the whole word on screen
-    const x = clamp(this.tada.x, w / 2 + 30 * k, this.W - w / 2 - 30 * k), y = this.tada.y;
+    const x = clamp(this.tada.x, w / 2 + 30 * k, this.W - w / 2 - 30 * k), y = name ? Math.min(this.tada.y, Math.min(this.H, this.floor ?? Infinity) - size * 1.3) : this.tada.y;
     const reveal = clamp(t / 0.6);
     c.globalAlpha = clamp((3.2 - t) / 0.5);
     c.beginPath();
-    c.rect(x - w / 2 - 40 * k, y - size, (w + 80 * k) * reveal, size * 2);
+    c.rect(x - w / 2 - 40 * k, y - size, (w + 80 * k) * reveal, size * (name ? 2.5 : 2));
     c.clip();
     c.translate(x, y);
     c.rotate(-0.08);
@@ -577,12 +587,20 @@ export class FX {
     c.lineJoin = 'round';
     // a red offset shadow, then thick white brush strokes on top
     c.fillStyle = c.strokeStyle = '#c3303a';
-    c.lineWidth = 7 * k;
-    for (let i = 0; i < 4; i++) { c.strokeText(text, 6 * k + i * 0.8 * k, 7 * k + i * 0.8 * k); c.fillText(text, 6 * k + i * 0.8 * k, 7 * k + i * 0.8 * k); }
+    const lines = name ? [[text, size, 0], [name, nameSize, size * 0.78]] : [[text, size, 0]];
+    // (the outline and the shadow shrink with the letters, or a long name clots)
+    const write = (lw, dx, dy) => {
+      for (const [str, px, ly] of lines) {
+        const f = px / size;
+        c.font = F.brush(px);
+        c.lineWidth = lw * f;
+        c.strokeText(str, dx * f, ly + dy * f);
+        c.fillText(str, dx * f, ly + dy * f);
+      }
+    };
+    for (let i = 0; i < 4; i++) write(7 * k, 6 * k + i * 0.8 * k, 7 * k + i * 0.8 * k);
     c.fillStyle = c.strokeStyle = '#fffaf2';
-    c.lineWidth = 6 * k;
-    c.strokeText(text, 0, 0);
-    c.fillText(text, 0, 0);
+    write(6 * k, 0, 0);
     c.restore();
   }
 }

@@ -237,6 +237,8 @@ function drawTag(c, w, front, back, flip) {
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.font = F.hand(w * 0.27);
+  const fit = Math.min(1, (w * 0.88) / c.measureText(text).width); // a long name is written smaller
+  if (fit < 1) c.font = F.hand(w * 0.27 * fit);
   c.fillText(text, 0, h * 0.82);
   // a little red heart
   c.strokeStyle = '#c3303a';

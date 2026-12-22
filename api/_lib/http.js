@@ -15,10 +15,10 @@ export function json(data, status = 200, headers = {}) {
 }
 
 /** The request's JSON body. Changes must be JSON: a cross-site form can't send that, which blocks CSRF. */
-export async function readJson(request) {
+export async function readJson(request, max = 20000) {
   if (!(request.headers.get('content-type') || '').includes('application/json')) throw new HttpError(415, 'send JSON');
   const text = await request.text();
-  if (text.length > 20000) throw new HttpError(413, 'too big');
+  if (text.length > max) throw new HttpError(413, 'too big');
   try {
     const v = JSON.parse(text || '{}');
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error();
