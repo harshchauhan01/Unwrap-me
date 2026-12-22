@@ -14,7 +14,7 @@ const LIST = `
   FROM users u
   LEFT JOIN (SELECT username, max(created_at) AS last_activity, count(*) AS n FROM activity WHERE role = 'user' GROUP BY username) a
     ON a.username = u.username
-  LEFT JOIN (SELECT user_id, count(*) AS n FROM magic_links WHERE expires_at IS NULL OR expires_at > now() GROUP BY user_id) l
+  LEFT JOIN (SELECT user_id, count(*) AS n FROM magic_links WHERE (expires_at IS NULL OR expires_at > now()) AND (max_uses IS NULL OR use_count < max_uses) GROUP BY user_id) l
     ON l.user_id = u.id
   LEFT JOIN (SELECT user_id, count(*) AS n, sum(size) AS bytes FROM media GROUP BY user_id) m
     ON m.user_id = u.id

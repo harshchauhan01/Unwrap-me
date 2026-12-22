@@ -1,5 +1,5 @@
 // The ending: rate it → a wrapped gift (merry christmas, or "it's fine, open it if you want")
-// → open it → a bouquet grows out of the box → tap the note tucked in it → the note pops up.
+// ("maybe later" skips the stars and goes to the gift too) → open it → a bouquet grows out of the box → tap the note tucked in it → the note pops up.
 // Words come from gift-config.js. Self-contained: builds its own DOM; styles live in gift.css.
 
 import { loadGiftConfig } from './gift-config.js';
@@ -151,11 +151,14 @@ function bouquetSVG() {
 }
 
 // ---- the module ---------------------------------------------------------------------------
-export function initGift({ getSound = () => null, onOpen = () => {}, onClose = () => {}, onEvent = () => {} } = {}) {
+export function initGift({ getSound = () => null, onOpen = () => {}, onClose = () => {}, onEvent = () => {}, onMessage = null } = {}) {
   let cfg = null;
   let root = null;
   let open = false;
-  let rating = 0;
+  let rating = 0;      // stars given this visit (0: not rated yet)
+  let opened = false;  // the present has been opened this visit
+  let visit = 0;       // changes on every open/close, so a step still waiting from before knows to stop
+  let closing = false;
   let typing = null;
   const snd = (name, ...a) => { try { getSound()?.[name]?.(...a); } catch {} };
 
@@ -203,6 +206,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
           <p class="gf-tapme">tap the note</p>
         </div>
         <div class="actions gf-doneactions">
+          ${onMessage ? '<button class="b gf-write" data-tape="candy" type="button"><span class="word">leave a message ♡</span></button>' : ''}
           <button class="b gf-done" data-tape="gingham" type="button"><span class="word">done ♡</span></button>
         </div>
       </div>
@@ -213,8 +217,25 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
           <p class="gf-to">to: ${esc(cfg.note.to)}</p>
           <div class="gf-textwrap"><p class="gf-ghost" aria-hidden="true"></p><p class="gf-text"></p></div>
           <p class="gf-from">from: ${esc(cfg.note.from)}</p>
-          <div class="actions"><button class="b gf-noteclose" data-tape="candy" type="button"><span class="word">close</span></button></div>
+          <div class="actions">${onMessage ? '<button class="b gf-writeback" data-tape="dots" type="button"><span class="word">write back ♡</span></button>' : ''}<button class="b gf-noteclose" data-tape="candy" type="button"><span class="word">close</span></button></div>
         </div>
+      </div>
+
+      <div class="gf-notepop gf-msgpop" hidden>
+        <form class="gf-letter gf-reply" role="dialog" aria-modal="true" aria-label="leave a message" novalidate>
+          <i class="tape a"></i><i class="tape b"></i>
+          <div class="gf-replybody">
+            <p class="gf-to">to: ${esc(cfg.note.from || 'whoever made this')}</p>
+            <p class="gf-replyq">want to leave a message? ♡</p>
+            <textarea class="gf-replytext" maxlength="1000" rows="5" placeholder="write anything…" aria-label="your message"></textarea>
+            <p class="gf-replymeta"><span class="gf-replyerr" role="alert"></span><span class="gf-replycount">0 / 1000</span></p>
+            <div class="actions">
+              <button class="b gf-send" data-tape="candy" type="submit"><span class="word">send ♡</span></button>
+              <button class="b gf-replyclose" data-tape="gingham" type="button"><span class="word">not now</span></button>
+            </div>
+          </div>
+          <div class="gf-sent" hidden aria-live="polite"><span class="gf-sentheart">♡</span><p>sent!</p><small>thank you for writing back</small></div>
+        </form>
       </div>`;
     document.body.appendChild(root);
 
@@ -226,19 +247,35 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
       s.addEventListener('click', () => rate(+s.dataset.n));
     });
     root.querySelector('.gf-stars').addEventListener('mouseleave', () => !rating && paint(0));
-    root.querySelector('.gf-later').addEventListener('click', () => { onEvent('rating_later'); close(); });
+    root.querySelector('.gf-later').addEventListener('click', () => { if (rating) return; onEvent('rating_later'); showGift(); });
     root.querySelector('.gf-box').addEventListener('click', openBox);
     root.querySelector('.gf-open').addEventListener('click', openBox);
-    root.querySelector('.gf-skip').addEventListener('click', () => { onEvent('gift_skip', { stars: rating }); close(); });
+    root.querySelector('.gf-skip').addEventListener('click', () => { onEvent('gift_skip', rating ? { stars: rating } : {}); close(); });
     root.querySelector('.gf-done').addEventListener('click', close);
     root.querySelector('.gf-notecard').addEventListener('click', showNote);
     root.querySelector('.gf-noteclose').addEventListener('click', hideNote);
     root.querySelector('.gf-notepop').addEventListener('click', (e) => { if (e.target.classList.contains('gf-notepop')) hideNote(); });
     root.querySelector('.gf-letter').addEventListener('click', () => typing?.finish());
+    if (onMessage) {
+      root.querySelector('.gf-write').addEventListener('click', showReply);
+      root.querySelector('.gf-writeback').addEventListener('click', (e) => { e.stopPropagation(); hideNote(); setTimeout(showReply, 280); });
+      root.querySelector('.gf-replyclose').addEventListener('click', hideReply);
+      root.querySelector('.gf-msgpop').addEventListener('click', (e) => { if (e.target.classList.contains('gf-msgpop')) hideReply(); });
+      const ta = root.querySelector('.gf-replytext');
+      ta.addEventListener('input', () => {
+        root.querySelector('.gf-replycount').textContent = `${ta.value.length} / 1000`;
+        root.querySelector('.gf-replyerr').textContent = '';
+      });
+      root.querySelector('.gf-reply').addEventListener('submit', sendReply);
+    }
     addEventListener('keydown', (e) => {
       if (!open) return;
       e.stopImmediatePropagation(); // the app's own shortcuts sleep while this is up
-      if (e.key === 'Escape') { if (!root.querySelector('.gf-notepop').hidden) hideNote(); else close(); }
+      if (e.key === 'Escape') {
+        if (onMessage && !root.querySelector('.gf-msgpop').hidden) hideReply();
+        else if (!root.querySelector('.gf-notepop').hidden) hideNote();
+        else close();
+      }
     }, true);
   }
 
@@ -247,13 +284,14 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     for (const s of root.querySelectorAll('.gf-step')) s.classList.toggle('show', s.dataset.step === name);
   }
 
-  async function show() {
+  // at: 'rate' (the stars; once rated, the gift instead) or 'gift' (the present; once opened, its bouquet)
+  async function show(at = 'rate') {
     if (open) return;
+    open = true;
+    visit++;
     cfg = cfg || await loadGiftConfig();
     if (!root) build();
-    open = true;
-    rating = 0;
-    root.querySelectorAll('.gf-star').forEach((s) => { s.classList.remove('on', 'pop'); s.setAttribute('aria-checked', 'false'); s.disabled = false; });
+    if (!rating) root.querySelectorAll('.gf-star').forEach((s) => { s.classList.remove('on', 'pop'); s.setAttribute('aria-checked', 'false'); s.disabled = false; });
     root.querySelector('.gf-thanks').innerHTML = '&nbsp;';
     root.querySelector('.gf-box').className = 'gf-box';
     root.querySelector('.gf-box').disabled = false;
@@ -263,22 +301,21 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     root.querySelector('.gf-petals').replaceChildren();
     onOpen();
     root.hidden = false;
-    requestAnimationFrame(() => { root.classList.add('in'); step('rate'); });
+    requestAnimationFrame(() => {
+      root.classList.add('in');
+      if (at === 'rate' && !rating) step('rate');
+      else if (opened) showBouquet();
+      else showGift();
+    });
     snd('swish', 0.35);
   }
 
-  async function rate(n) {
-    if (rating) return;
-    rating = n;
-    onEvent('rating', { stars: n });
-    const stars = [...root.querySelectorAll('.gf-star')];
-    stars.forEach((s, i) => { s.classList.toggle('on', i < n); s.setAttribute('aria-checked', i === n - 1 ? 'true' : 'false'); s.disabled = true; });
-    for (let i = 0; i < n; i++) { setTimeout(() => { stars[i].classList.add('pop'); snd('boop'); }, i * 90); }
-    root.querySelector('.gf-thanks').textContent = cfg.rating.thanks[n - 1] || '';
-    await sleep(reduced() ? 300 : 1100);
-    const high = n > cfg.threshold;
-    const words = high ? cfg.high : cfg.low;
-    root.classList.add(high ? 'high' : 'low');
+  // the wrapped present, with words to match the stars (or "maybe later")
+  function showGift() {
+    const high = rating > cfg.threshold;
+    const words = high ? cfg.high : rating ? cfg.low : cfg.later;
+    root.classList.toggle('high', high);
+    root.classList.toggle('low', !high);
     root.querySelector('.gf-title').textContent = words.title;
     root.querySelector('.gf-sub').textContent = words.sub;
     root.querySelector('.gf-hint').textContent = high ? words.hint : '';
@@ -289,16 +326,41 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     else snd('crinkle', 4, 0.1);
   }
 
+  function showBouquet() {
+    root.classList.add('opened');
+    step('bouquet');
+    root.querySelector('.gf-bqsvg').replaceChildren(bouquetSVG());
+    petals(reduced() ? 10 : 34);
+  }
+
+  async function rate(n) {
+    if (rating) return;
+    rating = n;
+    const v = visit;
+    onEvent('rating', { stars: n });
+    const stars = [...root.querySelectorAll('.gf-star')];
+    stars.forEach((s, i) => { s.classList.toggle('on', i < n); s.setAttribute('aria-checked', i === n - 1 ? 'true' : 'false'); s.disabled = true; });
+    for (let i = 0; i < n; i++) { setTimeout(() => { stars[i].classList.add('pop'); snd('boop'); }, i * 90); }
+    root.querySelector('.gf-thanks').textContent = cfg.rating.thanks[n - 1] || '';
+    await sleep(reduced() ? 300 : 1100);
+    if (v !== visit) return; // closed meanwhile
+    if (opened) close(); // rated after opening the present: just the thank you
+    else showGift();
+  }
+
   async function openBox() {
     const box = root.querySelector('.gf-box');
     if (box.disabled) return;
     box.disabled = true;
-    onEvent('gift_open', { stars: rating });
+    opened = true;
+    const v = visit;
+    onEvent('gift_open', rating ? { stars: rating } : {});
     root.classList.add('opened');
     const fast = reduced();
     box.classList.add('shake');
     snd('rattle', 0.7);
     await sleep(fast ? 50 : 700);
+    if (v !== visit) return;
     box.classList.remove('shake');
     box.classList.add('pop');
     snd('untie');
@@ -306,10 +368,9 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     const r = box.getBoundingClientRect();
     burst(r.left + r.width / 2, r.top + r.height * 0.4, 90);
     await sleep(fast ? 50 : 650);
+    if (v !== visit) return;
     snd('tada');
-    step('bouquet');
-    root.querySelector('.gf-bqsvg').replaceChildren(bouquetSVG());
-    petals(fast ? 10 : 34);
+    showBouquet();
   }
 
   function burst(x, y, n) {
@@ -354,6 +415,53 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     setTimeout(() => { pop.hidden = true; pop.classList.remove('out'); }, 260);
   }
 
+  // ---- leave a message: a little letter back ----
+  function showReply() {
+    const pop = root.querySelector('.gf-msgpop');
+    root.querySelector('.gf-replybody').hidden = false;
+    root.querySelector('.gf-sent').hidden = true;
+    root.querySelector('.gf-replyerr').textContent = '';
+    pop.hidden = false;
+    root.classList.add('reading');
+    snd('peel');
+    onEvent('message_open');
+    setTimeout(() => root.querySelector('.gf-replytext').focus({ preventScroll: true }), 80);
+  }
+  function hideReply() {
+    const pop = root.querySelector('.gf-msgpop');
+    if (pop.hidden) return;
+    pop.classList.add('out');
+    root.classList.remove('reading');
+    snd('swish', 0.3);
+    setTimeout(() => { pop.hidden = true; pop.classList.remove('out'); }, 260);
+  }
+  async function sendReply(e) {
+    e.preventDefault();
+    const ta = root.querySelector('.gf-replytext');
+    const btn = root.querySelector('.gf-send');
+    const text = ta.value.trim();
+    if (!text) { root.querySelector('.gf-replyerr').textContent = 'write something first ♡'; ta.focus(); return; }
+    btn.disabled = true;
+    btn.querySelector('.word').textContent = 'sending…';
+    try {
+      await onMessage(text, rating || null);
+      ta.value = '';
+      root.querySelector('.gf-replycount').textContent = '0 / 1000';
+      root.querySelector('.gf-replybody').hidden = true;
+      root.querySelector('.gf-sent').hidden = false;
+      snd('pop');
+      const r = root.querySelector('.gf-reply').getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, 36);
+      root.querySelector('.gf-write .word').textContent = 'write another ♡';
+      setTimeout(hideReply, 1900);
+    } catch (err) {
+      root.querySelector('.gf-replyerr').textContent = err.message || 'couldn’t send it. try again?';
+    } finally {
+      btn.disabled = false;
+      btn.querySelector('.word').textContent = 'send ♡';
+    }
+  }
+
   // writes the note out letter by letter (a tap on the letter finishes it at once).
   // The full text sits invisibly underneath, so the letter is its final size from the start.
   function typeText(node, text) {
@@ -377,7 +485,9 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
   }
 
   function close() {
-    if (!open) return;
+    if (!open || closing) return;
+    closing = true;
+    visit++;
     typing?.finish();
     root.classList.remove('in');
     snd('swish', 0.3);
@@ -386,9 +496,10 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
       root.querySelector('.gf-petals').replaceChildren();
       root.querySelector('.gf-burst').replaceChildren();
       open = false;
-      onClose({ rating });
+      closing = false;
+      onClose({ rating, opened });
     }, 350);
   }
 
-  return { show, close, get open() { return open; } };
+  return { show, close, get open() { return open; }, get rating() { return rating; } };
 }

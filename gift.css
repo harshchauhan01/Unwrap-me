@@ -50,6 +50,7 @@
 .gf-box.pop .gb-body, .gf-box.pop .gb-shadow { transition: transform .5s ease .35s, opacity .4s ease .4s; transform: translateY(40px) scale(.85); opacity: 0; }
 .gf-box.pop .gb-glow { transition: opacity .25s ease, transform .9s ease; opacity: 1; transform: scale(1.6); }
 .gf-hint { margin: 4px 0 0; padding: 4px 14px 5px; background: var(--paper); box-shadow: 0 4px 12px rgba(60, 30, 10, .2); font: 600 22px/1.1 var(--hand); color: #8f1f27; animation: gfPulse 1.6s ease-in-out infinite; }
+.gf-hint:empty { display: none; }
 .gf-lowactions { display: none; margin-top: 4px; }
 .gf.low .gf-lowactions { display: flex; }
 .gf.opened .gf-msg, .gf.opened .gf-hint, .gf.opened .gf-lowactions { opacity: 0; transform: translateY(-20px); pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
@@ -108,6 +109,24 @@
 .gf-text::after { content: ""; display: inline-block; width: 2px; height: 22px; margin-left: 2px; background: var(--red); vertical-align: -3px; animation: blink .8s infinite; }
 .gf-letter.done .gf-text::after { display: none; }
 
+/* leave a message: a letter back, written on the same lined paper */
+.gf-msgpop { z-index: 5; }
+.gf-reply { transform: rotate(1.2deg); }
+.gf-replyq { margin: 6px 0 4px; font: 600 30px/1.2 var(--hand); color: var(--ink); }
+.gf-replytext { display: block; width: 100%; min-height: 170px; margin: 0; padding: 0 2px; border: 0; outline: none; resize: vertical; background: transparent;
+  font: 600 24px/34px var(--hand); color: var(--ink); caret-color: var(--red); }
+.gf-replytext::placeholder { color: rgba(42, 28, 20, .38); }
+.gf-replytext:focus-visible { box-shadow: inset 3px 0 0 rgba(195, 48, 58, .35); }
+.gf-replymeta { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 0; font: 500 13px/1.3 var(--type, ui-monospace, monospace); color: rgba(42, 28, 20, .55); }
+.gf-replyerr { color: #9c1f29; }
+.gf-reply .actions { margin-top: 10px; }
+.gf-sent { display: grid; justify-items: center; gap: 4px; padding: 34px 0 30px; text-align: center; }
+.gf-sent[hidden] { display: none; }
+.gf-sentheart { font-size: 54px; line-height: 1; color: var(--red); animation: gfPop .6s cubic-bezier(.34, 1.6, .64, 1) both; }
+.gf-sent p { margin: 0; font: 400 60px/1 var(--brush, var(--hand)); color: var(--red); }
+.gf-sent small { font: 600 22px/1.2 var(--hand); color: var(--ink); }
+@keyframes gfPop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
 /* confetti and petals */
 .gf-burst { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .gf-burst i { position: absolute; width: var(--w); height: calc(var(--w) * .5); background: var(--c); border-radius: 2px; animation: gfFly var(--t) cubic-bezier(.15, .8, .3, 1) forwards; }
@@ -126,6 +145,8 @@
   .gf-tapme { font-size: 18px; }
   .gf-letter { padding: 24px 22px 16px; }
   .gf-textwrap > p, .gf-to, .gf-from { font-size: 23px; }
+  .gf-replyq { font-size: 26px; }
+  .gf-replytext { font-size: 22px; min-height: 150px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gf *, .gf *::before, .gf *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }

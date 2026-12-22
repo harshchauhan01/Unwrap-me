@@ -221,6 +221,23 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .skeleton { height: 14px; border-radius: 6px; background: linear-gradient(90deg, #eee9e4, #f6f2ee, #eee9e4); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
+/* messages */
+.adm-pill.unread { background: var(--accent); color: #fff; }
+.msg-list { display: grid; }
+.msg { position: relative; display: flex; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--border); }
+.msg:last-child { border-bottom: 0; }
+.msg.unread { background: #fffaf9; }
+.msg.unread::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+.msg .body { flex: 1; min-width: 0; }
+.msg .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.msg .head b { font-weight: 650; }
+.msg .head time { color: var(--faint); font-size: 12.5px; }
+.msg .new { padding: 1px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.msg .text { margin: 8px 0 0; padding: 14px 16px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(195, 48, 58, .12) 27px 28px) 0 12px, #fbf6ec;
+  font: 600 21px/28px Caveat, cursive; color: #2a1c14; }
+.msg .acts { display: flex; align-items: flex-start; }
+
 /* switch */
 .switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }

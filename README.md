@@ -6,6 +6,9 @@ away, then rate it, open a present, and read a personal note tucked into a bouqu
 Based on "unwrap me" by Stella Zhu (https://unwrap-me-by-stella-zhu.netlify.app). Added here: the rating →
 gift → bouquet → note ending, a login, an admin panel and per-person notes.
 
+"Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
+and **see the gift ♡** sit at the end of the bottom buttons; they hide while wrapped up again. Once the present is open, it goes straight to the bouquet.
+
 ## Who can use it
 
 - **Admin**: one account, set in `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`). Logs in at `/login` and lands on
@@ -20,7 +23,9 @@ The admin panel (`/admin`) has a sidebar with five pages:
   activity). A new secret word logs them out everywhere.
 - **Gift links**: a private link per person, like `https://your-site/g/k3J9…`. Opening it logs them in and
   starts the app, with no login form. Pick when it expires (never, 1, 7, 30 or 90 days), copy it again any
-  time, or turn it off. Deleting a person turns off their links. Only a hash and an encrypted copy (locked
+  time, or turn it off. You can also limit how many times it can be opened (1, 3, 5, 10 or any number up to
+  1000); every open is counted ("Opened 2 of 5 times"), a used-up link shows the login page, and you can raise,
+  lower or remove the limit later. Deleting a person turns off their links. Only a hash and an encrypted copy (locked
   with `SESSION_SECRET`) are stored, so a copy of the database alone can't use them. Changing
   `SESSION_SECRET` keeps old links working but they can't be shown again.
 - **Memories**: photos and voice clips, saved only for people you turn saving on for (a switch in their
@@ -30,6 +35,9 @@ The admin panel (`/admin`) has a sidebar with five pages:
   Files live in the database (JPEG photos ~250 KB, voice ~6 KB a second); uploads stop at `MEDIA_LIMIT_MB`
   (default 350) so the free Neon database never fills up. View, play, download or delete them; deleting a
   person deletes their files.
+- **Messages**: what people write back. After opening their present they can tap "leave a message ♡" (or
+  "write back ♡" on the note) and send you up to 1000 characters; it's saved with their rating. Unread ones
+  show a count in the sidebar.
 - **Default note**: the note for anyone without their own, with a live preview.
 - **Activity**: everything people did, filterable by person and kind.
 

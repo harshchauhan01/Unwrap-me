@@ -11,7 +11,7 @@ me.then((who) => {
   if (!who) return location.replace('/login');
   saving = !!who.saveMedia;
   // say so, plainly, on the start screen: nothing is saved without them being told
-  if (saving) document.getElementById('startNote').textContent = 'your photos and voice clips are saved for whoever made you this ♡';
+  if (saving) document.getElementById('startNote').textContent = 'your photos and voice clips are safe from the world, saved only for whoever made you this ♡';
   document.documentElement.classList.remove('auth-pending');
   const line = document.getElementById('whoNote');
   if (!line) return;
@@ -43,6 +43,19 @@ export function upload(kind, blob, extra = {}) {
     headers: { 'content-type': blob.type, 'x-unwrap-upload': '1' },
     body: blob,
   }).catch(() => {});
+}
+
+/** Sends a message back to whoever made this. Throws with a friendly message if it can't. */
+export async function sendMessage(text, stars) {
+  const r = await fetch('/api/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text, stars }),
+  }).catch(() => null);
+  if (!r) throw new Error('no internet? try again in a moment');
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'couldn’t send it. try again?');
+  return data;
 }
 
 // the app already reports camera_on, tada, record, save_card, save_strip through this hook

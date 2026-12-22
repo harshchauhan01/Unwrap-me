@@ -100,7 +100,7 @@ export class PeekBooth {
     const p = this.print;
     if (!p || !this.strip) return;
     const t = (now - p.at) / 1000;
-    if (t > 9.5) { this.print = null; return; }
+    if (t > 9.5) { this.print = null; this.hit = null; return; }
     const k = Math.min(W, H) / 1080, tall = H > W;
     const s = tall ? (W * 0.25) / SW : (H * 0.82) / SH;
     const w = SW * s, h = SH * s;
@@ -119,5 +119,6 @@ export class PeekBooth {
     c.shadowOffsetY = 10 * k;
     c.drawImage(this.strip, -w / 2, 0, w, h);
     c.restore();
+    this.hit = { x, y, w, h }; // where it is on the stage, so a tap on it can open it
   }
 }

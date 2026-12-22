@@ -1,4 +1,4 @@
-import { track, upload, mediaOn } from './session.js'; // first: sends logged-out visitors to /login
+import { track, upload, mediaOn, sendMessage } from './session.js'; // first: sends logged-out visitors to /login
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from '/vendor/mediapipe/vision_bundle.mjs';
 import { Renderer } from './render.js';
 import { PAPERS, makePaper, makeCrinkle, drawSeam, Cover, scrapShape, ripShape } from './paper.js';
@@ -152,9 +152,11 @@ function setState(s) {
   const live = ['live', 'recording'].includes(s);
   $('#recBtn').disabled = !live;
   $('#photoBtn').disabled = !live;
+  $('#cardBtn').disabled = !live;
   $('#wrapBtn').disabled = !live;
   $('#frameBtn').disabled = s !== 'live';
   $('#stickersBtn').disabled = !live;
+  $('#rateBtn').disabled = $('#giftBtn').disabled = s !== 'live';
 }
 
 // the sheet of puffy stickers: slides in and out
@@ -623,6 +625,7 @@ function startWrap() {
   renderer.upload('paperB', nextCanvas);
   wrapAnim = { t0: performance.now() };
   revealed = null;
+  giftButtons();
   sound?.wrap();
 }
 
@@ -682,6 +685,7 @@ function tada(now) {
   setTimeout(() => askRating(), 25000);
   revealed = { at: now, shot: false, sprite: bowSprite(spec(), 160 * K) };
   headBow = null;
+  giftButtons();
 }
 
 function checkReveal(now) {
@@ -759,7 +763,7 @@ function updateWorld(dt, now) {
       booth.printOut(performance.now());
       sound?.whirr();
       $('#stripBtn').hidden = false;
-      setTimeout(() => toast('your peek strip ♡ tap your card', 2800), 2400);
+      setTimeout(() => toast('tap the strip to save it ♡', 3200), 1800);
     }, 900);
   }
   boothWatch(now);
@@ -1005,10 +1009,9 @@ function takeShot(auto = false) {
   flash = 1;
   sound?.shutter();
   if (mediaOn()) { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => upload('photo', b)); }
-  if (auto) {
-    toast('ta-da! your card is ready: tap photo', 3000);
-    $('#photoBtn .word').textContent = 'your card ♡';
-  } else openCard();
+  $('#cardBtn').hidden = false;
+  if (auto) toast('ta-da! your photo card is ready: tap “my card”', 3200);
+  else openCard();
 }
 
 const toJpeg = (cv) => new Promise((resolve) => cv.toBlob(resolve, 'image/jpeg', 0.88));
@@ -1191,9 +1194,20 @@ let unwrappedOnce = false, giftAsked = false, stateBeforeGift = 'live';
 const gift = initGift({
   getSound: () => sound,
   onEvent: (type, detail) => track(type, detail),
+  onMessage: (text, stars) => sendMessage(text, stars),
   onOpen: () => { stateBeforeGift = state; setState('gift'); },
-  onClose: () => setState(stateBeforeGift === 'gift' ? 'live' : stateBeforeGift),
+  onClose: () => {
+    setState(stateBeforeGift === 'gift' ? 'live' : stateBeforeGift);
+    giftAsked = true;
+    giftButtons();
+  },
 });
+// "rate it" (until you have) and "see the gift": only while you're unwrapped, from the ta-da on
+function giftButtons() {
+  $('#rateBtn').hidden = !revealed || gift.rating > 0;
+  $('#giftBtn').hidden = !revealed;
+  updateSafe(); // (the buttons may take another row)
+}
 // asked once per visit, after you've been unwrapped: when you close your card or video, or a while after the ta-da
 function askRating(delay = 0) {
   if (giftAsked || !unwrappedOnce) return;
@@ -1207,9 +1221,31 @@ $('#startBtn').addEventListener('click', start);
 $('#recBtn').addEventListener('click', () => (state === 'recording' ? stopRecording() : startRecording()));
 $('#photoBtn').addEventListener('click', () => {
   if (!['live', 'recording'].includes(state)) return;
-  if ($('#photoBtn .word').textContent !== 'photo' && shot) { $('#photoBtn .word').textContent = 'photo'; return openCard(); }
   takeShot(false);
 });
+$('#cardBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state) && shot) openCard(); });
+
+$('#rateBtn').addEventListener('click', () => { if (state === 'live') gift.show('rate'); });
+$('#giftBtn').addEventListener('click', () => { if (state === 'live') gift.show('gift'); });
+
+// tap the photo strip while it hangs on the stage: opens it, ready to save
+function onStrip(e) {
+  const hit = booth.hit;
+  if (!hit || !booth.print || !['live', 'recording'].includes(state)) return false;
+  const r = stage.getBoundingClientRect();
+  const contain = document.body.dataset.fit === 'contain';
+  const k = (contain ? Math.min : Math.max)(r.width / stage.width, r.height / stage.height);
+  const sx = (e.clientX - r.left - (r.width - stage.width * k) / 2) / k;
+  const sy = (e.clientY - r.top - (r.height - stage.height * k) / 2) / k;
+  const pad = 20;
+  return sx > hit.x - pad && sx < hit.x + hit.w + pad && sy > Math.max(0, hit.y) - pad && sy < hit.y + hit.h + pad;
+}
+stage.addEventListener('click', (e) => {
+  if (!onStrip(e)) return;
+  openCard();
+  showStrip(true);
+});
+stage.addEventListener('pointermove', (e) => { stage.style.cursor = onStrip(e) ? 'pointer' : ''; });
 $('#wrapBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state)) startWrap(); });
 $('#frameBtn').addEventListener('click', () => { if (state === 'live') setFrame(frame === 'tall' ? 'wide' : 'tall', true); });
 $('#musicBtn').addEventListener('click', () => setMusic(!musicOn));
@@ -1218,7 +1254,21 @@ $('#againBtn').addEventListener('click', closeReview);
 $('#cardClose').addEventListener('click', closeCard);
 for (const id of ['#toField', '#fromField']) $(id).addEventListener('input', () => shot && $('#cardView').dataset.mode !== 'strip' && renderCard());
 $('#stripBtn').addEventListener('click', () => showStrip($('#cardView').dataset.mode !== 'strip'));
-$('#cardDownload').addEventListener('click', () => window.demoUsage?.($('#cardView').dataset.mode === 'strip' ? 'save_strip' : 'save_card'));
+$('#cardDownload').addEventListener('click', async (e) => {
+  window.demoUsage?.($('#cardView').dataset.mode === 'strip' ? 'save_strip' : 'save_card');
+  // on phones a download link often does nothing (iPhone): use the share sheet, which has "Save Image"
+  if (!matchMedia('(pointer: coarse)').matches || !navigator.canShare) return;
+  e.preventDefault();
+  const a = $('#cardDownload');
+  try {
+    const blob = await (await fetch(a.href)).blob();
+    const file = new File([blob], a.download || 'unwrap-me.png', { type: 'image/png' });
+    if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'unwrap me' });
+    else location.href = URL.createObjectURL(blob);
+  } catch (err) {
+    if (err?.name !== 'AbortError') location.href = a.href;
+  }
+});
 $('#soundBtn').addEventListener('click', () => {
   const v = $('#reviewVideo');
   v.muted = !v.muted;

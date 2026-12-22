@@ -26,6 +26,14 @@ export function decryptToken(enc) {
   }
 }
 
+/** A link's open limit from the admin: null (no limit) or a whole number from 1 to 1000. */
+export function checkMaxUses(v) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 1000) throw Object.assign(new Error('open limit: 1 to 1000 times, or no limit'), { status: 400 });
+  return n;
+}
+
 export function siteOrigin(request) {
   const url = new URL(request.url);
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host;
@@ -36,9 +44,13 @@ export function siteOrigin(request) {
 export function publicLink(row, request) {
   const token = decryptToken(row.token_enc);
   const expired = !!row.expires_at && new Date(row.expires_at) <= new Date();
+  const useCount = Number(row.use_count || 0);
+  const maxUses = row.max_uses == null ? null : Number(row.max_uses);
+  const usedUp = maxUses != null && useCount >= maxUses;
   return {
     id: row.id, userId: row.user_id, username: row.username, label: row.label,
     url: token ? `${siteOrigin(request)}/g/${token}` : null,
-    createdAt: row.created_at, expiresAt: row.expires_at, lastUsedAt: row.last_used_at, useCount: Number(row.use_count || 0), expired,
+    createdAt: row.created_at, expiresAt: row.expires_at, lastUsedAt: row.last_used_at, useCount, maxUses, expired, usedUp,
+    active: !expired && !usedUp,
   };
 }

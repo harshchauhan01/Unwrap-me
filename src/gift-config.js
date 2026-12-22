@@ -29,6 +29,12 @@ export const GIFT_CONFIG = {
     skip: 'no thanks',
   },
 
+  // "maybe later" on the rating (the buttons say the same as above)
+  later: {
+    title: 'no rush',
+    sub: 'there is a gift for you. do you want to open it? ♡',
+  },
+
   // the note tucked into the bouquet (the text keeps its line breaks)
   note: {
     to: 'you',

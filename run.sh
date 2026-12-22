@@ -7,4 +7,5 @@ PORT="${1:-5173}"
 cd "$(dirname "$0")"
 if [ ! -f .env ]; then echo "no .env yet: copy .env.example to .env and fill it in"; exit 1; fi
 [ -d node_modules ] || npm install --no-fund --no-audit
-exec node --env-file-if-exists=.env dev.mjs "$PORT"
+# --watch: restarts by itself when the server code changes, so it never runs an old copy
+exec node --watch --env-file-if-exists=.env dev.mjs "$PORT"

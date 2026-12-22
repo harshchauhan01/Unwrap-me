@@ -104,10 +104,13 @@ const ACT = {
   save_card: ['🖼️', 'saved their photo card'],
   save_strip: ['🎞️', 'saved a photo strip'],
   rating: ['⭐', 'rated it'],
-  rating_later: ['⏭️', 'skipped the rating'],
+  rating_later: ['⏭️', 'said maybe later to the rating'],
   gift_open: ['🎁', 'opened the present'],
   gift_skip: ['🙈', 'said no thanks to the present'],
   note_read: ['💌', 'read their note'],
+  message_open: ['✏️', 'started writing a message'],
+  message_sent: ['💬', 'left you a message'],
+  admin_delete_message: ['🗑️', 'deleted a message from'],
   saved_photo: ['📸', 'had a photo saved'],
   saved_strip: ['🎞️', 'had a photo strip saved'],
   saved_voice: ['🎙️', 'had a voice clip saved'],
@@ -120,10 +123,11 @@ const ACT = {
   admin_update_default_note: ['💌', 'changed the default note'],
   admin_create_link: ['🔗', 'created a gift link for'],
   admin_revoke_link: ['⛔', 'turned off a gift link for'],
+  admin_update_link: ['🔢', 'changed the open limit of a gift link for'],
 };
 const ACT_GROUPS = {
   '': 'All activity',
-  logins: 'Logins', ratings: 'Ratings', gifts: 'Presents & notes', app: 'In the app', memories: 'Saved memories', admin: 'Your changes',
+  logins: 'Logins', ratings: 'Ratings', gifts: 'Presents & notes', messages: 'Messages', app: 'In the app', memories: 'Saved memories', admin: 'Your changes',
 };
 const inGroup = (a, g) => !g
   || (g === 'logins' && a.type === 'login')
@@ -131,18 +135,20 @@ const inGroup = (a, g) => !g
   || (g === 'gifts' && ['gift_open', 'gift_skip', 'note_read'].includes(a.type))
   || (g === 'app' && ['camera_on', 'tada', 'record', 'save_card', 'save_strip'].includes(a.type))
   || (g === 'memories' && a.type.startsWith('saved_'))
+  || (g === 'messages' && a.type.startsWith('message_'))
   || (g === 'admin' && a.role === 'admin');
 function describe(a) {
   const [icon, text] = ACT[a.type] || ['•', a.type.replace(/_/g, ' ')];
   const d = a.detail || {};
   let more = '';
-  if (a.type === 'login' && d.via === 'link') more = ' with their gift link';
+  if (a.type === 'login' && d.via === 'link') more = ` with their gift link${d.of ? ` (open ${d.open} of ${d.of})` : d.open ? ` (open ${d.open})` : ''}`;
   if (a.type === 'rating' && d.stars) more = ` <span class="stars">${'★'.repeat(d.stars)}${'☆'.repeat(5 - d.stars)}</span>`;
   if (a.role === 'admin' && d.username) more = ` <b>${esc(d.username)}</b>`;
   if (a.type === 'admin_update_user') more += [d.password && ' (new secret word)', d.note && ' (note)'].filter(Boolean).join('');
   if (a.type === 'admin_delete_media' && d.count) more += ` (${d.count})`;
   if (a.type.startsWith('saved_') && d.size) more = ` <span class="faint">${fmtBytes(d.size)}</span>`;
-  if (a.type === 'admin_create_link') more += d.days ? ` (${d.days} day${d.days > 1 ? 's' : ''})` : ' (never expires)';
+  if (a.type === 'admin_create_link') more += ` (${d.days ? `${d.days} day${d.days > 1 ? 's' : ''}` : 'never expires'}${d.maxUses ? `, ${d.maxUses} open${d.maxUses > 1 ? 's' : ''}` : ''})`;
+  if (a.type === 'admin_update_link') more += d.maxUses ? ` (now ${d.maxUses} open${d.maxUses > 1 ? 's' : ''})` : ' (now unlimited)';
   return { icon, html: `<b>${esc(a.role === 'admin' ? 'You' : a.username)}</b> ${esc(text)}${more}` };
 }
 const feedItem = (a) => {
@@ -219,7 +225,7 @@ async function loadMediaTotals() {
 }
 async function loadLinks() {
   data.links = (await api('/api/admin/links')).links;
-  $('#navLinks').textContent = data.links.filter((l) => !l.expired).length || '';
+  $('#navLinks').textContent = data.links.filter((l) => l.active).length || '';
   return data.links;
 }
 
@@ -380,15 +386,15 @@ const views = {
 };
 
 function linkRow(l) {
-  const status = l.expired ? '<span class="badge red">Expired</span>' : `<span class="badge green">Active</span><div class="faint" style="font-size:12px;margin-top:3px">${esc(until(l.expiresAt))}</div>`;
+  const status = `${linkBadge(l)}<div class="faint" style="font-size:12px;margin-top:3px;white-space:nowrap">${esc(opensText(l))}</div>${l.active ? `<div class="faint" style="font-size:12px">${esc(until(l.expiresAt))}</div>` : ''}`;
   return `<tr>
     <td><div class="who">${avatar(l.username)}<span><b>${esc(l.username)}</b><small>${esc(l.label || `Created ${fmtDate(l.createdAt)}`)}</small></span></div></td>
     <td>${l.url ? `<span class="mono ellipsis" title="${esc(l.url)}">${esc(l.url.replace(/^https?:\/\//, ''))}</span>` : '<span class="faint">Can’t be shown (secret changed)</span>'}</td>
     <td class="hide-sm">${status}</td>
-    <td class="num hide-md">${l.useCount}</td>
+    <td class="num hide-md">${l.useCount}${l.maxUses ? `<span class="faint"> / ${l.maxUses}</span>` : ''}</td>
     <td class="hide-md">${l.lastUsedAt ? esc(ago(l.lastUsedAt)) : '<span class="faint">Never</span>'}</td>
     <td class="actions">
-      ${l.url && !l.expired ? `<button class="btn btn-secondary btn-sm" data-copy-link="${esc(l.url)}">${I.copy}Copy</button>` : ''}
+      ${l.url && l.active ? `<button class="btn btn-secondary btn-sm" data-copy-link="${esc(l.url)}">${I.copy}Copy</button>` : ''}
       <button class="adm-icon danger" data-revoke-link="${l.id}" title="Turn off" aria-label="Turn off this link">${I.trash}</button>
     </td>
   </tr>`;
@@ -411,6 +417,36 @@ const expiryPicker = (name) => `
   <div class="segmented" role="radiogroup" aria-label="Expires">
     ${[['', 'Never'], ['1', '1 day'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days']].map(([v, t], i) => `<label><input type="radio" name="${name}" value="${v}" ${i === 0 ? 'checked' : ''}><span>${t}</span></label>`).join('')}
   </div>`;
+
+// how many times a link can be opened
+const usesPicker = (name = 'uses') => `
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+    <div class="segmented" role="radiogroup" aria-label="Can be opened">
+      ${[['', 'Unlimited'], ['1', '1×'], ['3', '3×'], ['5', '5×'], ['10', '10×'], ['custom', 'Custom']].map(([v, t], i) => `<label><input type="radio" name="${name}" value="${v}" ${i === 0 ? 'checked' : ''}><span>${t}</span></label>`).join('')}
+    </div>
+    <input class="input" type="number" name="${name}Custom" min="1" max="1000" step="1" placeholder="times" aria-label="Number of times" style="width:96px" hidden>
+  </div>`;
+function readUses(f, name = 'uses') {
+  const v = f[name].value;
+  if (v !== 'custom') return v ? Number(v) : null;
+  const n = Number(f[`${name}Custom`].value);
+  if (!Number.isInteger(n) || n < 1 || n > 1000) throw new Error('Enter how many times, from 1 to 1000');
+  return n;
+}
+document.addEventListener('change', (e) => {
+  const r = e.target;
+  if (r.type !== 'radio' || r.name !== 'uses') return;
+  const box = r.form?.querySelector('[name="usesCustom"]');
+  if (!box) return;
+  box.hidden = r.value !== 'custom';
+  if (!box.hidden) box.focus();
+});
+const opensText = (l) => `Opened ${l.useCount}${l.maxUses ? ` of ${l.maxUses}` : ''} time${(l.maxUses || l.useCount) === 1 ? '' : 's'}`;
+function linkBadge(l) {
+  if (l.expired) return '<span class="badge red">Expired</span>';
+  if (l.usedUp) return '<span class="badge amber">Used up</span>';
+  return '<span class="badge green">Active</span>';
+}
 
 function addPerson() {
   const body = openDrawer('Add person', `
@@ -435,7 +471,8 @@ function addPerson() {
       <div class="form-section">
         <h3>Gift link</h3>
         <label style="display:flex;gap:9px;align-items:center;font-weight:500"><input type="checkbox" name="makeLink" checked> Create a gift link that opens the app for them in one click</label>
-        <div>${expiryPicker('expiry')}</div>
+        <div class="field"><span class="field-label">Expires</span>${expiryPicker('expiry')}</div>
+        <div class="field"><span class="field-label">Can be opened</span>${usesPicker()}</div>
       </div>
       <p class="form-error" role="alert"></p>
       <div class="form-foot"><button class="btn btn-secondary" type="button" data-close-drawer>Cancel</button><button class="btn btn-primary" type="submit">Add person</button></div>
@@ -449,11 +486,12 @@ function addPerson() {
     btn.disabled = true;
     $('.form-error', f).textContent = '';
     try {
+      const uses = f.makeLink.checked ? readUses(f) : null; // checked first, so a bad number doesn't leave half a job
       const { user } = await api('/api/admin/users', { method: 'POST', body: { username: f.username.value, password: f.password.value, saveMedia: f.saveMedia.checked, note: { to: f.to.value, from: f.from.value, text: f.text.value } } });
       let link = null;
       if (f.makeLink.checked) {
         const v = f.expiry.value;
-        link = (await api('/api/admin/links', { method: 'POST', body: { userId: user.id, expiresInDays: v ? Number(v) : null } })).link;
+        link = (await api('/api/admin/links', { method: 'POST', body: { userId: user.id, expiresInDays: v ? Number(v) : null, maxUses: uses } })).link;
       }
       toast(`${user.username} added`);
       await refreshCurrent();
@@ -473,7 +511,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
     <div class="who" style="margin-bottom:18px">${avatar(u.username, 'style="width:42px;height:42px;font-size:16px"')}<span><b style="font-size:16px">${esc(u.username)}</b><small>Added ${esc(fmtDate(u.createdAt))} · ${u.lastSeenAt ? `seen ${esc(ago(u.lastSeenAt)).toLowerCase()}` : 'hasn’t opened it yet'}</small></span></div>
     ${extra.created ? `<div class="callout success" style="margin-bottom:18px">${I.check}<span><b>${esc(u.username)} is ready.</b> ${extra.link ? 'Copy their gift link below and send it to them.' : 'Send them their login details, or create a gift link.'}</span></div>` : ''}
     <div class="tabs" role="tablist">
-      ${[['account', 'Login'], ['note', 'Note'], ['links', 'Gift links'], ['media', 'Photos & voice'], ['activity', 'Activity']].map(([k, t]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}
+      ${[['account', 'Login'], ['note', 'Note'], ['links', 'Gift links'], ['media', 'Photos & voice'], ['messages', 'Messages'], ['activity', 'Activity']].map(([k, t]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${k === tab}">${t}</button>`).join('')}
     </div>
     <div class="tab-panel" data-panel="account">
       ${extra.password ? `<div class="field" style="margin-bottom:18px"><span class="field-label">Login details (shown once)</span><div class="linkbox"><code>${esc(location.origin)}/login · ${esc(u.username)} · ${esc(extra.password)}</code><button class="btn btn-secondary btn-sm" type="button" data-copy-text="${esc(loginMessage(u.username, extra.password))}">${I.copy}Copy message</button></div></div>` : ''}
@@ -503,7 +541,8 @@ async function openPerson(id, tab = 'account', extra = {}) {
     <div class="tab-panel" data-panel="links">
       <form class="form" id="linkForm" style="padding:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)">
         <div class="field"><span class="field-label">New gift link</span><span class="hint">Opening it logs ${esc(u.username)} in and starts the app. No login needed.</span></div>
-        <div>${expiryPicker('expiry')}</div>
+        <div class="field"><span class="field-label">Expires</span>${expiryPicker('expiry')}</div>
+        <div class="field"><span class="field-label">Can be opened</span>${usesPicker()}</div>
         <div class="field"><label for="lLabel">Label (optional)</label><input id="lLabel" name="label" maxlength="60" placeholder="e.g. sent on WhatsApp"></div>
         <p class="form-error" role="alert"></p>
         <div class="form-foot"><button class="btn btn-primary" type="submit">${I.link}Create link</button></div>
@@ -514,6 +553,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
       <div class="save-box">${saveSwitch(u.saveMedia, u.id)}</div>
       <div id="personMedia" style="margin-top:18px"></div>
     </div>
+    <div class="tab-panel" data-panel="messages"><div id="personMessages"></div></div>
     <div class="tab-panel" data-panel="activity"><div id="personActivity"></div></div>`);
 
   const showTab = (k) => {
@@ -522,6 +562,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
     if (k === 'links') drawPersonLinks(u, extra.link?.id);
     if (k === 'activity') drawPersonActivity(u);
     if (k === 'media') drawPersonMedia(u);
+    if (k === 'messages') drawPersonMessages(u);
   };
   $$('[role=tab]', body).forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   showTab(tab);
@@ -566,7 +607,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
     $('.form-error', f).textContent = '';
     try {
       const v = f.expiry.value;
-      const { link } = await api('/api/admin/links', { method: 'POST', body: { userId: u.id, expiresInDays: v ? Number(v) : null, label: f.label.value } });
+      const { link } = await api('/api/admin/links', { method: 'POST', body: { userId: u.id, expiresInDays: v ? Number(v) : null, maxUses: readUses(f), label: f.label.value } });
       f.label.value = '';
       toast('Gift link created');
       await drawPersonLinks(u, link.id);
@@ -585,12 +626,13 @@ async function drawPersonLinks(u, highlightId) {
   host.innerHTML = links.length ? `<div class="stack" style="gap:12px">${links.map((l) => `
     <div class="card" style="padding:14px;${l.id === highlightId ? 'border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
-        <span>${l.expired ? '<span class="badge red">Expired</span>' : '<span class="badge green">Active</span>'} <span class="faint" style="font-size:12.5px;margin-left:6px">${esc(until(l.expiresAt))}</span></span>
-        <button class="adm-icon danger" data-revoke-link="${l.id}" title="Turn off" aria-label="Turn off this link">${I.trash}</button>
+        <span>${linkBadge(l)} <span class="faint" style="font-size:12.5px;margin-left:6px">${esc(until(l.expiresAt))} · ${l.maxUses ? `up to ${l.maxUses} open${l.maxUses === 1 ? '' : 's'}` : 'unlimited opens'}</span></span>
+        <span style="display:flex;gap:2px">${l.expired ? '' : `<button class="btn btn-ghost btn-sm" type="button" data-edit-limit="${l.id}" data-limit="${l.maxUses ?? ''}">Change limit</button>`}
+        <button class="adm-icon danger" data-revoke-link="${l.id}" title="Turn off" aria-label="Turn off this link">${I.trash}</button></span>
       </div>
       ${l.url ? `<div class="linkbox"><code title="${esc(l.url)}">${esc(l.url)}</code><button class="btn btn-secondary btn-sm" type="button" data-copy-link="${esc(l.url)}">${I.copy}Copy</button></div>
-        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap"><span class="faint" style="font-size:12.5px">${esc(l.label ? `${l.label} · ` : '')}Opened ${l.useCount} time${l.useCount === 1 ? '' : 's'}${l.lastUsedAt ? `, last ${esc(ago(l.lastUsedAt)).toLowerCase()}` : ''}</span>
-        ${l.expired ? '' : `<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" type="button" data-copy-text="${esc(linkMessage(l.url))}">Copy as message</button><a class="btn btn-ghost btn-sm" href="${esc(l.url)}" target="_blank" rel="noopener" title="Opens in a new tab and logs this browser in as ${esc(u.username)}">${I.open}Try it</a></span>`}</div>`
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap"><span class="faint" style="font-size:12.5px">${esc(l.label ? `${l.label} · ` : '')}${esc(opensText(l))}${l.lastUsedAt ? `, last ${esc(ago(l.lastUsedAt)).toLowerCase()}` : ''}</span>
+        ${!l.active ? '' : `<span style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" type="button" data-copy-text="${esc(linkMessage(l.url))}">Copy as message</button><a class="btn btn-ghost btn-sm" href="${esc(l.url)}" target="_blank" rel="noopener" title="Opens in a new tab and logs this browser in as ${esc(u.username)}">${I.open}Try it</a></span>`}</div>`
         : '<span class="faint">This link can’t be shown any more (SESSION_SECRET changed). It still works; create a new one to copy.</span>'}
     </div>`).join('')}</div>` : empty(I.link, 'No gift links yet', `Create one above and send it to ${u.username}.`);
 }
@@ -608,6 +650,7 @@ function newLink() {
     <form class="form" id="newLinkForm">
       <div class="field"><label for="nlUser">Person</label><select id="nlUser" name="user">${data.users.map((u) => `<option value="${u.id}">${esc(u.username)}</option>`).join('')}</select></div>
       <div class="field"><span class="field-label">Expires</span>${expiryPicker('expiry')}</div>
+      <div class="field"><span class="field-label">Can be opened</span>${usesPicker()}</div>
       <div class="field"><label for="nlLabel">Label (optional)</label><input id="nlLabel" name="label" maxlength="60" placeholder="e.g. sent on WhatsApp"></div>
       <p class="form-error" role="alert"></p>
       <div class="form-foot"><button class="btn btn-secondary" type="button" data-close-drawer>Cancel</button><button class="btn btn-primary" type="submit">${I.link}Create link</button></div>
@@ -617,7 +660,7 @@ function newLink() {
     const f = e.currentTarget;
     try {
       const v = f.expiry.value;
-      const { link } = await api('/api/admin/links', { method: 'POST', body: { userId: Number(f.user.value), expiresInDays: v ? Number(v) : null, label: f.label.value } });
+      const { link } = await api('/api/admin/links', { method: 'POST', body: { userId: Number(f.user.value), expiresInDays: v ? Number(v) : null, maxUses: readUses(f), label: f.label.value } });
       toast('Gift link created');
       await refreshCurrent();
       openPerson(link.userId, 'links', { link });
@@ -625,6 +668,70 @@ function newLink() {
       $('.form-error', f).textContent = err.message;
     }
   });
+}
+
+// ---- messages people left -----------------------------------------------------------------------------
+function setUnread(n) { $('#navMessages').textContent = n || ''; }
+async function loadUnread() {
+  const { unread } = await api('/api/admin/messages?limit=1');
+  setUnread(unread);
+  return unread;
+}
+function messageItem(m, showWho = true) {
+  const stars = m.stars ? ` <span class="stars" title="${m.stars} out of 5">${'★'.repeat(m.stars)}${'☆'.repeat(5 - m.stars)}</span>` : '';
+  return `<div class="msg${m.readAt ? '' : ' unread'}" data-msg="${m.id}">
+    ${showWho ? avatar(m.username) : ''}
+    <div class="body">
+      <div class="head">${showWho ? `<b>${esc(m.username)}</b>` : ''}${stars}<time datetime="${esc(m.createdAt)}" title="${esc(fmtTime(m.createdAt))}">${esc(ago(m.createdAt))}</time>${m.readAt ? '' : '<span class="new">New</span>'}</div>
+      <p class="text">${esc(m.text)}</p>
+    </div>
+    <div class="acts">
+      <button class="adm-icon" type="button" data-copy-text="${esc(m.text)}" title="Copy" aria-label="Copy message">${I.copy}</button>
+      <button class="adm-icon danger" type="button" data-delete-message="${m.id}" title="Delete" aria-label="Delete message">${I.trash}</button>
+    </div>
+  </div>`;
+}
+// shown = read: marks unread ones read a moment after they're on screen (the "New" tag stays until next visit)
+function markShownRead(list) {
+  const ids = list.filter((m) => !m.readAt).map((m) => m.id);
+  if (!ids.length) return;
+  setTimeout(() => api('/api/admin/messages', { method: 'PATCH', body: { ids } }).then((r) => setUnread(r.unread)).catch(() => {}), 1200);
+}
+
+views.messages = async function messagesView(root) {
+  header('Messages', 'What people wrote back after opening their present');
+  root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
+  await loadUsers();
+  root.innerHTML = `
+    <div class="card">
+      <div class="toolbar">
+        <select id="msgWho" aria-label="Person"><option value="">Everyone</option>${data.users.map((u) => `<option value="${u.id}">${esc(u.username)}</option>`).join('')}</select>
+        <span class="muted" id="msgCount" style="margin-left:auto"></span>
+      </div>
+      <div id="msgList"></div>
+    </div>`;
+  const draw = async () => {
+    const who = $('#msgWho').value;
+    const { messages, unread } = await api(`/api/admin/messages?limit=300${who ? `&userId=${who}` : ''}`);
+    setUnread(unread);
+    $('#msgCount').textContent = `${messages.length} message${messages.length === 1 ? '' : 's'}${unread ? ` · ${unread} new` : ''}`;
+    $('#msgList').innerHTML = messages.length
+      ? `<div class="msg-list">${messages.map((m) => messageItem(m)).join('')}</div>`
+      : empty(I.mail, 'No messages yet', 'After someone opens their present, they can leave you a message. It shows up here.');
+    markShownRead(messages);
+  };
+  $('#msgWho').addEventListener('change', draw);
+  await draw();
+};
+
+async function drawPersonMessages(u) {
+  const host = $('#personMessages');
+  if (!host) return;
+  const { messages } = await api(`/api/admin/messages?limit=200&userId=${u.id}`);
+  host.innerHTML = messages.length
+    ? `<div class="card msg-list">${messages.map((m) => messageItem(m, false)).join('')}</div>`
+    : empty(I.mail, 'No messages yet', `${u.username} hasn’t written back yet.`);
+  markShownRead(messages);
 }
 
 // ---- memories: saved photos and voice clips ------------------------------------------------------
@@ -804,6 +911,45 @@ document.addEventListener('click', async (e) => {
     } catch (err) { toast(err.message, 'error'); }
     return;
   }
+  const delMsg = t.closest('[data-delete-message]');
+  if (delMsg) {
+    if (!(await confirmBox({ title: 'Delete this message?', text: 'It’s removed for good.', yes: 'Delete' }))) return;
+    try {
+      await api('/api/admin/messages', { method: 'DELETE', body: { id: Number(delMsg.dataset.deleteMessage) } });
+      toast('Message deleted');
+      delMsg.closest('.msg')?.remove();
+      loadUnread().catch(() => {});
+    } catch (err) { toast(err.message, 'error'); }
+    return;
+  }
+  const lim = t.closest('[data-edit-limit]');
+  if (lim) {
+    const card = lim.closest('.card');
+    if (card.querySelector('.limit-form')) return card.querySelector('.limit-form input').focus();
+    const f = document.createElement('form');
+    f.className = 'limit-form';
+    f.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)';
+    f.innerHTML = `<label class="field-label" for="lim${lim.dataset.editLimit}">Can be opened</label>
+      <input class="input" id="lim${lim.dataset.editLimit}" type="number" min="1" max="1000" step="1" value="${esc(lim.dataset.limit)}" placeholder="unlimited" style="width:110px">
+      <span class="faint" style="font-size:12.5px">times (empty = unlimited)</span>
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-ghost btn-sm" type="button" data-cancel>Cancel</button><button class="btn btn-primary btn-sm" type="submit">Save</button></span>`;
+    card.appendChild(f);
+    f.querySelector('input').focus();
+    f.querySelector('[data-cancel]').onclick = () => f.remove();
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const raw = f.querySelector('input').value.trim();
+      try {
+        await api('/api/admin/links', { method: 'PATCH', body: { id: Number(lim.dataset.editLimit), maxUses: raw === '' ? null : Number(raw) } });
+        toast(raw === '' ? 'No open limit now' : `Can now be opened ${raw} time${raw === '1' ? '' : 's'} in all`);
+        await loadLinks();
+        const u = data.users.find((x) => x.username === $('#drawerTitle').textContent);
+        if (u) drawPersonLinks(u, Number(lim.dataset.editLimit));
+        loadUsers().then(refreshCurrent);
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    return;
+  }
   const rev = t.closest('[data-revoke-link]');
   if (rev) {
     e.stopPropagation();
@@ -861,5 +1007,7 @@ $('#logout').addEventListener('click', async () => {
   document.body.hidden = false;
   loadLinks().catch(() => {});
   loadMediaTotals().catch(() => {});
+  loadUnread().catch(() => {});
+  setInterval(() => loadUnread().catch(() => {}), 60000);
   route();
 })();

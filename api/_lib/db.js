@@ -41,6 +41,8 @@ const SCHEMA = [
    )`,
   // photos and voice clips, saved only for people the admin turned saving on for. Kept in the database
   // (small files: JPEG photos, Opus voice clips), so there's no extra storage service to set up.
+  // how many times a gift link may be opened (NULL = no limit)
+  `ALTER TABLE magic_links ADD COLUMN IF NOT EXISTS max_uses INTEGER`,
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS save_media BOOLEAN NOT NULL DEFAULT false`,
   `CREATE TABLE IF NOT EXISTS media (
      id BIGSERIAL PRIMARY KEY,
@@ -53,6 +55,16 @@ const SCHEMA = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS media_user_idx ON media (user_id, created_at DESC)`,
+  // messages people leave back after opening their present
+  `CREATE TABLE IF NOT EXISTS messages (
+     id BIGSERIAL PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     text TEXT NOT NULL,
+     stars INTEGER,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     read_at TIMESTAMPTZ
+   )`,
+  `CREATE INDEX IF NOT EXISTS messages_created_idx ON messages (created_at DESC)`,
 ];
 
 async function connect() {

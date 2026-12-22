@@ -10,9 +10,10 @@ fetch('/api/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : 
 // came from a gift link that no longer works
 const linkState = new URLSearchParams(location.search).get('link');
 if (linkState) {
-  $('#err').textContent = linkState === 'expired'
-    ? 'this gift link has expired. ask for a new one, or log in below ♡'
-    : 'this gift link doesn’t work any more. ask for a new one, or log in below ♡';
+  $('#err').textContent = {
+    expired: 'this gift link has expired. ask for a new one, or log in below ♡',
+    used: 'this gift link has been used up. ask for a new one, or log in below ♡',
+  }[linkState] || 'this gift link doesn’t work any more. ask for a new one, or log in below ♡';
   history.replaceState(null, '', '/login');
 }
 

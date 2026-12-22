@@ -13,12 +13,15 @@ export const GET = route(async (request) => {
     (SELECT count(*) FROM activity WHERE role = 'user' AND type = 'note_read') AS notes_read,
     (SELECT count(*) FROM activity WHERE role = 'user' AND type = 'rating') AS ratings,
     (SELECT round(avg((detail->>'stars')::numeric), 1) FROM activity WHERE role = 'user' AND type = 'rating') AS avg_rating,
-    (SELECT count(*) FROM magic_links WHERE expires_at IS NULL OR expires_at > now()) AS active_links,
+    (SELECT count(*) FROM magic_links WHERE (expires_at IS NULL OR expires_at > now()) AND (max_uses IS NULL OR use_count < max_uses)) AS active_links,
     (SELECT count(*) FROM media) AS media_count,
-    (SELECT COALESCE(sum(size), 0) FROM media) AS media_bytes`);
+    (SELECT COALESCE(sum(size), 0) FROM media) AS media_bytes,
+    (SELECT count(*) FROM messages) AS messages,
+    (SELECT count(*) FROM messages WHERE read_at IS NULL) AS unread_messages`);
   const n = (v) => (v == null ? null : Number(v));
   return json({
     people: n(r.people), peopleSeen: n(r.people_seen), logins7d: n(r.logins_7d), giftsOpened: n(r.gifts_opened),
     notesRead: n(r.notes_read), ratings: n(r.ratings), avgRating: n(r.avg_rating), activeLinks: n(r.active_links), mediaCount: n(r.media_count), mediaBytes: n(r.media_bytes),
+    messages: n(r.messages), unreadMessages: n(r.unread_messages),
   });
 });
