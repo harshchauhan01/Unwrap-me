@@ -1,0 +1,20 @@
+/* ---- santa's nap, before the bill (src/santa.js) ---- */
+#nap { position: fixed; inset: 0; z-index: 40; overflow: hidden; outline: none; background: #140d1e; animation: napIn .3s ease both; user-select: none; -webkit-user-select: none; }
+#nap canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+#nap.out { opacity: 0; pointer-events: none; transition: opacity .38s ease; animation: none; }
+@keyframes napIn { from { opacity: 0; } }
+.nap-say { position: absolute; inset: 0; display: grid; place-content: center; gap: .1em; margin: 0; padding: 0 7vw; text-align: center; pointer-events: none; opacity: 0; transition: opacity .3s ease; font: 400 clamp(40px, min(11.5vw, 16vh), 84px)/1.12 var(--brush); color: #fff3d2; text-shadow: 0 0 26px rgba(255, 176, 86, .5); }
+.nap-say.on { opacity: 1; }
+.nap-say span { display: block; }
+.nap-say i { display: inline-block; font-style: inherit; animation: napWord .62s calc(.15s + var(--i) * .17s) cubic-bezier(.3, 1.7, .5, 1) both; }
+@keyframes napWord { from { opacity: 0; transform: translateY(.5em) rotate(-9deg) scale(.7); } 60% { opacity: 1; } }
+.nap-foot { position: absolute; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; pointer-events: none; animation: napIn .4s ease both; }
+.nap-foot[hidden] { display: none; }
+.nap-foot .b { pointer-events: auto; min-height: 46px; }
+.nap-hint { margin: 0; padding: 7px 20px 8px; border-radius: 24px; background: rgba(20, 13, 40, .66); font: 400 clamp(20px, min(5.8vw, 4.4vh), 30px)/1.15 var(--hand); color: #fff3d2; text-align: center; }
+.nap-hint.new { animation: napHint .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes napHint { from { opacity: 0; transform: translateY(14px) scale(.92); } }
+.nap-skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); min-width: 48px; min-height: 44px; padding: 10px 18px; appearance: none; border: 0; border-radius: 22px; background: rgba(20, 13, 40, .5); cursor: pointer; font: 400 18px/1.2 var(--hand); color: #fff3d2; text-decoration: underline; text-decoration-color: rgba(255, 243, 210, .45); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.nap-skip:hover { text-decoration-color: #fff3d2; }
+.nap-skip:focus-visible, .nap-knock:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { #nap, .nap-say i, .nap-foot, .nap-hint.new { animation: none; } }

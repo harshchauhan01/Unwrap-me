@@ -157,7 +157,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
       }));
       cart.clear();
       suggestion = '';
-      if (open) { draw('bill'); snd('tada'); }
+      if (open) { await wake(); draw('bill'); enter('unfold'); snd('tada'); }
     } catch (e) {
       if (e.status === 409) await load().catch(() => {}); // the admin changed the shop meanwhile
       err.textContent = e.message;
@@ -166,6 +166,20 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
     } finally {
       sending = false;
     }
+  }
+
+  // santa has to be woken up first (src/santa.js, fetched while they fill in the address). Whatever happens, the bill comes.
+  let napping = null;
+  const getNap = () => import('./santa.js');
+  async function wake() {
+    try {
+      const { santaNap, nap } = await getNap();
+      napping = nap;
+      root.inert = true;
+      await santaNap({ words: SHOP.nap, sound: getSound() });
+    } catch (e) { console.warn('no nap', e); }
+    napping = null;
+    root.inert = false;
   }
 
   function build() {
@@ -192,6 +206,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
       }
       if (act === 'shop' && view === 'message') { onEvent('shop_open'); enter('drop'); }
       snd('swish', 0.3);
+      if (act === 'address') getNap().catch(() => {});
       draw(act);
     });
     root.addEventListener('input', (e) => {
@@ -203,6 +218,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
     addEventListener('keydown', (e) => {
       if (!open) return;
       e.stopImmediatePropagation(); // the app's own shortcuts sleep while this is up
+      if (napping) { if (e.key === 'Escape') napping.skip?.(); return; }
       if (e.key === 'Escape' && !sending) close();
     }, true);
   }

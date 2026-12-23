@@ -8,14 +8,15 @@ lights, to a village in the snow; a falling star writes "Happy Christmas"; Santa
 present go in slow motion; the wood lights up where it lands; and the camera pushes in until its wrapping paper is the start
 page. It plays each time the page is opened, with **skip** (or Escape) and **sound on**. People whose device asks for less
 motion get a still picture of it for a moment, and nobody sees it before the day their present opens. The words and
-timing are at the top of `src/film.js`; `?nofilm` leaves it out.
+timing are at the top of `src/film.js`; `?nofilm` leaves it out. Its sound is on by default. Browsers keep a page silent until
+the first tap, so where that applies it waits above the clouds with *tap to begin* (8 seconds, then it goes on quietly).
 
 "Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
 and **see the gift** sit at the end of the bottom buttons; they hide while wrapped up again (on phones they wait behind **more**, with the other less used buttons). Once the present is open, it goes straight to the bouquet.
 
 Once the present has been opened, **want to explore more?** appears in the top right corner (only for people the
 admin turned the shop on for, and picked items for): are you sure? (three times) → your message and "do you
-want to proceed?" → *pick your christmas present from your secret santa* → cart → address → a christmas bill, *paid by: the cuteness* (your words).
+want to proceed?" → *pick your christmas present from your secret santa* → cart → address → santa has fallen asleep over the bill, and three knocks on his door wake him → a christmas bill, *paid by: the cuteness* (your words).
 Nothing is charged. The other words and the currency are in `src/shop-config.js`.
 
 ## Who can use it
@@ -112,6 +113,7 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |
 | `login.html`, `src/login.js`, `auth.css` | the login page |
 | `admin.html`, `src/admin.js`, `admin.css` | the admin panel |
+| `src/santa.js`, `src/santa-art.js`, `santa.css` | santa's nap before the bill: story and knocking, its pictures, its styles (words in `src/shop-config.js`) |
 | `src/film.js`, `src/film-art.js`, `film.css` | the opening film: story and camera, its pictures, its buttons |
 | `src/session.js` | sends logged-out visitors to `/login`, records activity |
 | `api/index.js` | the server as one Vercel Function (the free plan allows 12, counted per file); picks the route |

@@ -11,6 +11,7 @@ import { NIGHT, seeded, sheet, glow, drawSky, ridge, hill, spruce, house, church
 
 export const FILM = {
   title: ['Happy', 'Christmas'],
+  begin: 'tap to begin',
   skip: 'skip',
   soundOn: 'sound on',
   soundOff: 'sound off',
@@ -659,11 +660,12 @@ function tick(now) {
     const step = dt * pace(t);
     amb += step;
     // wait for the page behind it: at the very start (it's busy drawing), and before the present has to look like it
-    const wait = !film.stage && ((t > 0.35 && amb < 3) || t > T.santa - 0.1);
+    if (film.stage && !asked) askForSound();
+    const wait = (!film.stage && ((t > 0.35 && amb < 3) || t > T.santa - 0.1)) || (gate && t > 0.85);
     if (!wait) t += step;
     // draw the busy moments once while it's still dark, so nothing has to be made ready in the middle of them
     if (film.stage && !gift && t < 1) { const now = t; for (t of [T.land + 0.05, T.land + 1.3, T.push + 1]) render(); t = now; last = performance.now(); }
-    if (amb > 45) return finish(true); // (it never came: show whatever there is)
+    if (amb > 55) return finish(true); // (it never came: show whatever there is)
     // a slow phone: fewer pixels rather than a jerky film
     slow = mix(slow, gone > 0.03 && gone < 0.3 ? 1 : 0, 0.04);
     if (slow > 0.6 && R > 0.8 && !wait) { R = Math.max(0.75, R * 0.75); cv.width = Math.round(W * R); cv.height = Math.round(H * R); slow = 0; }
@@ -687,7 +689,43 @@ function finish(fade = false) {
   film.onEnd?.();
 }
 
-// what you'd hear (browsers only allow it after a tap: hence the button)
+// Its sound is on, unless they turn it off. But a browser keeps a page quiet until it's been tapped, so if this one
+// does, the film waits above the clouds for that tap (not for long: then it goes on, and any tap after that brings the sound).
+const PATIENCE = 8000;
+let asked = false, gate = null, wanted = true;
+async function askForSound() {
+  asked = true;
+  const button = document.createElement('button');
+  gate = { until: performance.now() + PATIENCE }; // (hold on while we find out)
+  const allowed = await (async () => {
+    if (navigator.userActivation?.hasBeenActive) return true;
+    const s = film.sound?.();
+    if (!s) return true;
+    await Promise.race([s.resume(), new Promise((r) => setTimeout(r, 250))]).catch(() => {});
+    return s.ctx.state === 'running';
+  })().catch(() => true);
+  if (over) return;
+  if (allowed) { gate = null; if (wanted) setSound(true); return; }
+  button.className = 'film-begin';
+  button.type = 'button';
+  button.innerHTML = `<span>${FILM.begin}</span>`;
+  el.append(button);
+  button.focus({ preventScroll: true, focusVisible: false });
+  const go = () => { if (!gate) return; gate = null; button.classList.add('gone'); setTimeout(() => button.remove(), 500); };
+  gate = { go };
+  setTimeout(go, PATIENCE);
+  const first = (e) => {
+    if (over) return stop();
+    if (e.target.closest?.('.film-skip, .film-sound') || ['Escape', 'Tab', 'Shift'].includes(e.key)) return;
+    stop();
+    if (wanted && !film.playing) setSound(true);
+    go();
+  };
+  const stop = () => { for (const k of ['click', 'keydown']) removeEventListener(k, first, true); };
+  for (const k of ['click', 'keydown']) addEventListener(k, first, true);
+}
+
+// what you'd hear
 const PLINK = [1047, 1319, 1568, 1760, 2093];
 let heard = 0;
 function cues() {
@@ -706,10 +744,11 @@ function cues() {
   if (past(T.push)) s.swish?.(1.4);
   heard = t;
 }
+const musicWanted = () => { try { return localStorage.getItem('uw-music') !== 'off'; } catch { return true; } }; // (their own choice, from the camera page)
 function setSound(on) {
   const b = el.querySelector('.film-sound');
   try {
-    if (on) { const s = film.sound?.(); if (!s) return; s.resume(); s.music.start(); film.playing = s; } else { film.playing?.music.stop(); film.playing = null; }
+    if (on) { const s = film.sound?.(); if (!s) return; s.resume(); if (musicWanted()) s.music.start(); film.playing = s; } else { film.playing?.music.stop(); film.playing = null; }
     b.textContent = on ? FILM.soundOff : FILM.soundOn;
     b.setAttribute('aria-pressed', String(on));
   } catch (err) { console.warn('no sound', err); }
@@ -727,7 +766,7 @@ async function play() {
   cv = el.querySelector('canvas');
   ctx = cv.getContext('2d', { alpha: false });
   el.querySelector('.film-skip').addEventListener('click', () => finish(true));
-  el.querySelector('.film-sound').addEventListener('click', () => setSound(!film.playing));
+  el.querySelector('.film-sound').addEventListener('click', () => { wanted = !film.playing; setSound(wanted); gate?.go?.(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !over) finish(true); });
   build();
   if (calm) return still();

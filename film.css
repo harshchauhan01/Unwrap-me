@@ -12,8 +12,15 @@
 }
 #film button:hover { text-decoration-color: #fff6e2; }
 #film button:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+#film .film-skip, #film .film-sound { z-index: 1; }
 .film-skip { right: max(14px, env(safe-area-inset-right)); }
 .film-sound { left: max(14px, env(safe-area-inset-left)); }
+/* the tap a browser wants before it lets anything be heard */
+#film .film-begin { z-index: 0; inset: 0; width: 100%; border-radius: 0; background: none; text-decoration: none; outline: none; animation: filmIn .6s .1s ease both; }
+#film .film-begin span { display: inline-block; padding: 14px 44px 18px; border-radius: 60px; background: radial-gradient(closest-side, rgba(9, 14, 46, .72), rgba(9, 14, 46, .5) 55%, transparent); font: 400 clamp(40px, 11vw, 60px)/1.1 var(--brush); color: #fff6e0; text-shadow: 0 0 20px rgba(255, 190, 96, .7), 0 2px 8px rgba(8, 12, 40, .95); animation: beckon 2.2s ease-in-out infinite; }
+#film .film-begin:focus-visible span { outline: 2px solid #ffd27a; outline-offset: 6px; border-radius: 12px; }
+#film .film-begin.gone { pointer-events: none; opacity: 0; transition: opacity .4s ease; animation: none; }
+@keyframes beckon { 50% { opacity: .84; transform: scale(1.045); } }
 @keyframes filmIn { from { opacity: 0; } }
 /* then the card is laid on the present */
 .film-done #startScreen .card { animation: cardLaid .8s .12s cubic-bezier(.2, 1.25, .4, 1) both; }
