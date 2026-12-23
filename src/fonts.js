@@ -1,6 +1,5 @@
-// Which lettering the toy uses. Default 'script' (a script title over serif text), the
-// one Stella picked; ?font=classic is her other favourite, 'hand' the original, and the
-// choice is remembered. The page's CSS follows
+// Which lettering the toy uses. Default 'script' (a script title over serif text);
+// ?font=classic and ?font=hand are the others, and the choice is remembered. The page's CSS follows
 // <html data-font>, and everything drawn on canvases asks here for its font.
 
 export const FONT_SETS = {
@@ -30,7 +29,7 @@ const params = new URLSearchParams(location.search);
 let stored = null;
 try { stored = localStorage.getItem('uw-font'); } catch {}
 const pick = params.get('font') ?? stored;
-export const FONT_ID = FONT_SETS[pick] ? pick : 'script'; // Stella picked D (or C) on 2026-12-17
+export const FONT_ID = FONT_SETS[pick] ? pick : 'script';
 if (params.get('font') && FONT_SETS[pick]) try { localStorage.setItem('uw-font', pick); } catch {}
 const S = FONT_SETS[FONT_ID];
 document.documentElement.dataset.font = FONT_ID;

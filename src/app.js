@@ -310,7 +310,7 @@ async function start() {
   }
   document.body.classList.add('running');
   setState('live');
-  window.demoUsage?.('camera_on'); // anonymous usage count (stella-demo-usage t.js); a no-op elsewhere
+  window.demoUsage?.('camera_on'); // recorded as activity (src/session.js)
   runAt = performance.now();
   booth.reset();
   setTimeout(() => puffy.ready(), 1500); // make the puffy stickers before they're wanted

@@ -19,9 +19,7 @@ export function seeded(seed = 1) {
 }
 
 // the papers, one after the other each time you wrap yourself up again (?paper=id to
-// start on one): Stella's three reference papers (illustrated prints). The original
-// doodle, red and kraft papers were dropped on 2026-12-17 (she didn't like them); the
-// doodle drawing below is only a fallback now.
+// start on one): three illustrated prints. The doodle drawing below is only a fallback.
 export const PAPERS = [
   {
     id: 'christmas', print: 'christmas', bg: '#fbf2e4', ink: '#c42430', grain: 0.035,

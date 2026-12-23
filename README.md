@@ -3,9 +3,6 @@
 A webcam gift: you're the present. Tear the wrapping paper with your hands, untie the bow, blow the tissue
 away, then rate it, open a present, and read a personal note tucked into a bouquet.
 
-Based on "unwrap me" by Stella Zhu (https://unwrap-me-by-stella-zhu.netlify.app). Added here: the rating →
-gift → bouquet → note ending, a login, an admin panel and per-person notes.
-
 "Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
 and **see the gift ♡** sit at the end of the bottom buttons; they hide while wrapped up again (on phones they wait behind **more**, with the other less used buttons). Once the present is open, it goes straight to the bouquet.
 
@@ -33,7 +30,7 @@ The admin panel (`/admin`) has a sidebar with these pages:
 - **Gift links**: a private link per person, like `https://your-site/g/k3J9…`. Opening it logs them in and
   starts the app, with no login form. Pick when it expires (never, 1, 7, 30 or 90 days), copy it again any
   time, or turn it off. You can also limit how many times it can be opened (1, 3, 5, 10 or any number up to
-  1000); every open is counted ("Opened 2 of 5 times"), a used-up link shows the login page, and you can raise,
+  1000); every open is counted ("Opened 2 of 5 times"; the preview WhatsApp or iMessage draws isn't one), a used-up link shows the login page, and you can raise,
   lower or remove the limit later. Deleting a person turns off their links. Only a hash and an encrypted copy (locked
   with `SESSION_SECRET`) are stored, so a copy of the database alone can't use them. Changing
   `SESSION_SECRET` keeps old links working but they can't be shown again.

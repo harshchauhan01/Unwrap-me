@@ -131,7 +131,7 @@ body[data-state="recording"] .rec { display: flex; }
   .fields input { width: 120px; }
 }
 
-/* lettering options (Stella is choosing: ?font=serif | classic | script; hand = the original) */
+/* lettering options (?font=serif | classic | script | hand) */
 :root[data-font="serif"] { --hand: 'Instrument Serif', Georgia, serif; --brush: 'Instrument Serif', Georgia, serif; --type: 'Instrument Serif', Georgia, serif; font-synthesis: none; }
 :root[data-font="classic"] { --hand: 'Cormorant Garamond', Georgia, serif; --brush: 'Cormorant Garamond', Georgia, serif; --type: 'Cormorant Garamond', Georgia, serif; font-synthesis: none; }
 :root[data-font="script"] { --hand: 'Instrument Serif', Georgia, serif; --brush: 'Great Vibes', cursive; --type: 'Instrument Serif', Georgia, serif; font-synthesis: none; }
