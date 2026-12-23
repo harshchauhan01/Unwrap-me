@@ -566,7 +566,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
       </form>
       <form class="form form-section" id="presentForm" style="margin-top:26px" novalidate>
         <h3>Their present</h3>
-        <div class="field"><label for="eNick">Name on the wrapping</label><input id="eNick" name="nickname" maxlength="22" value="${esc(u.nickname)}" placeholder="${esc(u.username)}"><span class="hint">On the gift tag (“to: …”) and in the ta-da. Empty = the name they log in with.</span></div>
+        <div class="field"><label for="eNick">Name on the wrapping</label><input id="eNick" name="nickname" maxlength="22" value="${esc(u.nickname)}" placeholder="${esc(u.username)}"><span class="hint">On the gift tag (“to: …”) and in the ta-da. Empty = the name they log in with. When they start, they can type another name for that visit.</span></div>
         <label class="switch"><input type="checkbox" name="lock" ${isLocked(u) ? 'checked' : ''}><span class="track" aria-hidden="true"></span><span><b>Keep it shut until a day you pick</b><small>If they come early they see a countdown. Nothing inside can be seen before then. Off = they can open it any time.</small></span></label>
         <div class="field" data-lock-when ${isLocked(u) ? '' : 'hidden'}><label for="eOpens">Opens on (your time)</label><input id="eOpens" name="opensAt" type="datetime-local" value="${isLocked(u) ? localInput(new Date(u.opensAt)) : ''}"></div>
         <p class="form-error" role="alert"></p>

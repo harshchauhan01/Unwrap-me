@@ -7,7 +7,7 @@ Based on "unwrap me" by Stella Zhu (https://unwrap-me-by-stella-zhu.netlify.app)
 gift → bouquet → note ending, a login, an admin panel and per-person notes.
 
 "Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
-and **see the gift ♡** sit at the end of the bottom buttons; they hide while wrapped up again. Once the present is open, it goes straight to the bouquet.
+and **see the gift ♡** sit at the end of the bottom buttons; they hide while wrapped up again (on phones they wait behind **more**, with the other less used buttons). Once the present is open, it goes straight to the bouquet.
 
 Once the present has been opened, **want to explore more? ♡** appears in the top right corner (only for people the
 admin turned the shop on for, and picked items for): are you sure? (three times) → your message and "do you
@@ -26,7 +26,8 @@ The admin panel (`/admin`) has a sidebar with these pages:
 - **Overview**: people, logins this week, presents opened, average rating, recent activity.
 - **People**: add, edit and delete people. Click someone to open their panel (login, note, gift links,
   activity). A new secret word logs them out everywhere.
-  Under **Details → Their present** you can set the name on the wrapping (the gift tag and the ta-da), and,
+  Under **Details → Their present** you can set the name on the wrapping (the gift tag and the ta-da). When they press
+  start they're asked what to call them: a name they type is used until they close the tab, otherwise it's yours. And,
   if you want, **a day it opens**. Until then they only see a countdown, and the server gives out nothing (note,
   shop…). Opening a gift link early doesn't use up one of its opens. Off by default.
 - **Gift links**: a private link per person, like `https://your-site/g/k3J9…`. Opening it logs them in and

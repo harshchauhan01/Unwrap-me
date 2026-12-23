@@ -62,6 +62,7 @@ export async function sendMessage(text, stars, kind) {
 window.demoUsage = (action) => track(action);
 
 export async function logout() {
+  try { sessionStorage.removeItem('uw-name'); } catch {} // (src/name.js)
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   location.replace('/login');
 }

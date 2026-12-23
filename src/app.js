@@ -16,6 +16,7 @@ import { fakeCamera } from './fakecam.js';
 import { F } from './fonts.js';
 import { initGift } from './gift.js';
 import { locked } from './lock.js';
+import { initName } from './name.js';
 import { initTimer } from './timer.js';
 import { initCoach } from './coach.js';
 import { FILTERS, Filters } from './filters.js';
@@ -134,6 +135,7 @@ function updateSafe() {
   fx.floor = floor; // (and so does their name in the ta-da)
 }
 addEventListener('resize', updateSafe);
+const phone = matchMedia('(max-width: 640px)'); // (as in styles.css: there, most buttons wait behind "more")
 const toStagePx = (cx, cy) => ({ x: (cx - view.ox) / view.s, y: (cy - view.oy) / view.s });
 
 // ---- world state ------------------------------------------------------------------
@@ -214,6 +216,7 @@ function updateHint(now) {
   if (state === 'start') h = '';
   else if (ripAnim || wrapAnim) h = hintNow;
   else if (puffy.open && !puffyOnce) h = '<b>rest a fingertip</b> on a sticker till it peels off (or pinch it), then hold it still on your face';
+  else if (revealed && phone.matches && now - revealed.at > 9000) h = ''; // (it would sit over their face)
   else if (revealed) h = 'ta-da! you\'re the present. sweep <b>both hands</b> in from the sides to wrap yourself up again';
   else if (paperLeft < TUNE.revealPaper + 0.04 && bubbles.done) [demo, h] = ['blow', 'almost! pucker up and <b>blow</b> the tissue away (or swipe it)'];
   else if (paperLeft < 0.5 && !bubbles.done) [demo, h] = ['pop', '<b>pop</b> the bubble wrap: poke it, pinch it, or run a flat hand over it · bunch your fingers to scrunch a handful'];
@@ -226,7 +229,7 @@ function updateHint(now) {
   else [demo, h] = ['rip', 'pinch with <b>both hands</b> together and pull apart to rip it open'];
   if (h !== hintNow) {
     hintNow = h;
-    $('#hintText').innerHTML = h;
+    if (h) $('#hintText').innerHTML = h; // (else the old words stay while it fades)
     $('#hint').classList.toggle('hidden', !h);
   }
   // nothing's happening? the little helper shows how it's done, until something does
@@ -719,7 +722,8 @@ function tada(now) {
   setTimeout(() => askRating(), 25000);
   revealed = { at: now, shot: false, sprite: bowSprite(spec(), 160 * K) };
   headBow = null;
-  $('#recBtn').hidden = $('#photoBtn').hidden = $('#stickersBtn').hidden = false; // (from the first ta-da on)
+  $('#recBtn').hidden = $('#photoBtn').hidden = $('#stickersBtn').hidden = $('#moreBtn').hidden = false; // (from the first ta-da on)
+  $('.dock').classList.add('few');
   giftButtons();
 }
 // the first sheet of stickers slides in by itself, but never into a photo or a video
@@ -1060,7 +1064,7 @@ function takeShot(auto = false) {
   sound?.shutter();
   if (mediaOn()) { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => upload('photo', b)); }
   $('#cardBtn').hidden = false;
-  if (auto) toast('ta-da! your photo card is ready: tap “my card”', 3200);
+  if (auto) toast(phone.matches ? 'your photo card is ready: tap “more”' : 'ta-da! your photo card is ready: tap “my card”', 3200);
   else if (state === 'recording') toast('got it! your photo is waiting for after the video ♡', 2600);
   else openCard();
 }
@@ -1357,7 +1361,6 @@ me.then((who) => {
   extras = who?.extras ?? {};
   $('#frames').hidden = !extras.frames;
   $('#cardView').classList.toggle('has-frames', !!extras.frames);
-  myName = who?.name ?? '';
   showFrames();
   giftButtons();
 });
@@ -1377,16 +1380,27 @@ function askRating(delay = 0) {
 }
 if (params.has('gift')) me.then((who) => who && !locked && gift.show()); // ?gift jumps straight to it (for trying it out)
 
-// their name on the present's tag and in the ta-da
-me.then((who) => {
-  if (!who?.name) return;
-  for (const p of PAPERS) p.tagFront = `to: ${who.name}`;
-  fx.name = who.name;
+// their name: on the present's tag, in the ta-da and on a festive card. The one they typed, or the admin's
+const naming = initName({
+  onName: (name, typed) => {
+    myName = fx.name = name;
+    for (const p of PAPERS) p.tagFront = `to: ${name || 'you'}`;
+    if (typed) $('#whoNote b').textContent = name;
+  },
 });
 
 // ---- wiring --------------------------------------------------------------------------------
 
-$('#startBtn').addEventListener('click', start);
+// "more", on phones: the other buttons, until one is picked or they tap anywhere else
+function setMore(open) {
+  if ($('.dock').classList.contains('open') === open) return;
+  $('.dock').classList.toggle('open', open);
+  $('#moreBtn').setAttribute('aria-expanded', String(open));
+  $('#moreBtn .word').textContent = open ? 'less' : 'more';
+}
+addEventListener('click', (e) => setMore(!!e.target.closest?.('#moreBtn') && !$('.dock').classList.contains('open')));
+
+$('#startBtn').addEventListener('click', async () => { if (!locked && await naming.ask()) start(); });
 // both ask "right now, or with a timer?" first (with the buttons hidden, by H, the keys go right away)
 const timer = initTimer({
   dock: $('.dock'),
@@ -1468,7 +1482,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea')) return;
   const key = e.key.toLowerCase();
   if (state === 'start') return;
-  if (key === 'escape') { if (timer.shown) return timer.close(); if (timing) return timing.stop(); if (state === 'review') return closeReview(); if (state === 'card') return closeCard(); }
+  if (key === 'escape') { setMore(false); if (timer.shown) return timer.close(); if (timing) return timing.stop(); if (state === 'review') return closeReview(); if (state === 'card') return closeCard(); }
   if (key === 'r' && !e.repeat) return $('#recBtn').click();
   if (key === 'p' && !e.repeat) return $('#photoBtn').click();
   if (key === 'h') return void document.body.classList.toggle('clean');
