@@ -12,7 +12,7 @@ export const WISH = {
   who: 'only you and santa will know',
   placeholder: 'i wish for…',
   stars: 'tell the stars',
-  starsSent: 'your wish is on its way ♡',
+  starsSent: 'your wish is on its way',
   santa: 'tell only santa',
   santaSent: 'only santa knows now',
   never: 'never mind',
@@ -111,7 +111,7 @@ export function initWish({ eyes, getSound = () => null, onSend, onOpen = () => {
     acts.forEach((b) => { b.disabled = true; });
     try {
       const r = await onSend(text);
-      if (me === run) done(r?.saved === false ? 'just a preview: wishes from people are saved ♡' : sent);
+      if (me === run) done(r?.saved === false ? 'just a preview: wishes from people are saved' : sent);
     } catch (ex) {
       if (me !== run) return;
       err.textContent = ex.message;

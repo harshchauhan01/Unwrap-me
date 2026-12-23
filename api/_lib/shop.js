@@ -2,7 +2,7 @@
 import { q } from './db.js';
 
 /** "paid by: …" on every bill: the admin's words, or the usual ones. */
-export const DEFAULT_PAID_BY = 'the cuteness ♡';
+export const DEFAULT_PAID_BY = 'the cuteness';
 export async function getPaidBy() {
   const [row] = await q("SELECT value FROM settings WHERE key = 'shop'");
   return row?.value?.paidBy || DEFAULT_PAID_BY;

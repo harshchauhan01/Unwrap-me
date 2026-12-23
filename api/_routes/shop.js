@@ -56,7 +56,7 @@ export const POST = route(async (request) => {
   if (rows.length !== want.size) throw new HttpError(409, 'something in your cart isn’t there any more. have another look?');
 
   const [{ n }] = await q(`SELECT count(*) AS n FROM orders WHERE user_id = $1 AND created_at > now() - interval '1 day'`, [s.user.id]);
-  if (Number(n) >= 20) throw new HttpError(429, 'that’s a lot of shopping for one day ♡ try again tomorrow');
+  if (Number(n) >= 20) throw new HttpError(429, 'that’s a lot of shopping for one day. try again tomorrow');
 
   const items = rows.map((r) => ({ id: r.id, name: r.name, emoji: r.emoji, price: Number(r.price), qty: want.get(r.id) }));
   const total = items.reduce((t, i) => t + Math.round(i.price * 100) * i.qty, 0) / 100;

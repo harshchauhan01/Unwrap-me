@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Sacramento&family=Special+Elite&family=Instrument+Serif:ital@0;1&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Great+Vibes&display=swap" rel="stylesheet">
-  <script>document.documentElement.classList.add('auth-pending');</script>
+  <script>document.documentElement.classList.add('auth-pending'); if (!/[?&](nofilm|autostart|tick)\b/.test(location.search)) document.documentElement.classList.add('film');</script>
   <script>try { const f = new URLSearchParams(location.search).get('font') || localStorage.getItem('uw-font'); document.documentElement.dataset.font = f || 'script'; } catch { document.documentElement.dataset.font = 'script'; }</script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/gift.css">
@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/timer.css">
   <link rel="stylesheet" href="/coach.css">
   <link rel="stylesheet" href="/christmas.css">
+  <link rel="stylesheet" href="/film.css">
 </head>
 <body data-state="start" data-frame="wide">
   <canvas id="stage"></canvas>
@@ -42,7 +43,7 @@
       <p class="lede">you're the present. tear the paper, untie the bow, blow the tissue away, then wrap yourself up again.</p>
       <button id="startBtn" class="b" data-tape="candy"><span class="word">turn on camera</span></button>
       <p id="startNote" class="small">your camera and photos stay on your device</p>
-      <p id="whoNote" class="small who" hidden>hi <b></b> ♡ · <a id="adminLink" href="/admin" hidden>admin panel</a> <button id="logoutBtn" type="button">log out</button></p>
+      <p id="whoNote" class="small who" hidden>Hi <b></b> · <a id="adminLink" href="/admin" hidden>admin panel</a> <button id="logoutBtn" type="button">log out</button></p>
     </div>
   </section>
 
@@ -55,14 +56,14 @@
       <div class="dock">
         <button id="recBtn" class="b" data-tape="candy" hidden><span class="word">record</span></button>
         <button id="photoBtn" class="b" data-tape="dots" title="take a photo (P)" hidden><span class="word">photo</span></button>
-        <button id="cardBtn" class="b fold" data-tape="candy" title="your photo card and strip" hidden><span class="word">my card ♡</span></button>
+        <button id="cardBtn" class="b fold" data-tape="candy" title="your photo card and strip" hidden><span class="word">my card</span></button>
         <button id="wrapBtn" class="b fold" data-tape="gingham"><span class="word">wrap me up</span></button>
         <button id="stickersBtn" class="b fold" data-tape="candy" hidden><span class="word">stickers</span></button>
         <button id="christmasBtn" class="b" data-tape="gingham" title="christmas filters, snow and a wish (C)" aria-expanded="false" hidden><span class="word">christmas</span></button>
         <button id="frameBtn" class="b fold" data-tape="dots"><span class="word">9:16</span></button>
         <button id="musicBtn" class="b fold" data-tape="gingham"><span class="word">music off</span></button>
         <button id="rateBtn" class="b fold" data-tape="dots" title="rate your unwrapping" hidden><span class="word">rate it ★</span></button>
-        <button id="giftBtn" class="b fold" data-tape="candy" title="your present" hidden><span class="word">see the gift ♡</span></button>
+        <button id="giftBtn" class="b fold" data-tape="candy" title="your present" hidden><span class="word">see the gift</span></button>
         <button id="moreBtn" class="b" data-tape="dots" aria-expanded="false" hidden><span class="word">more</span></button>
       </div>
       <p id="modelNote"></p>
@@ -74,7 +75,7 @@
     <div class="paper-card">
       <i class="tape a"></i><i class="tape b"></i>
       <h2>a present you made</h2>
-      <p class="sub">send it to someone ♡</p>
+      <p class="sub">send it to someone</p>
       <video id="reviewVideo" playsinline loop autoplay muted></video>
       <div class="actions">
         <button id="soundBtn" class="b" data-tape="dots"><span class="word">sound on</span></button>
@@ -101,6 +102,7 @@
     </div>
   </section>
 
+  <script type="module" src="/src/film.js"></script>
   <script type="module" src="/src/app.js"></script>
 </body>
 </html>

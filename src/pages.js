@@ -3,10 +3,10 @@
 // keys). The pages are written per person in the admin panel. Styles live in pages.css.
 
 export const PAGES = {
-  button: 'personal note ♡',
+  button: 'personal note',
   ask: 'are you sure, right?',
   sub: 'do you really want to see this message?',
-  yes: 'yes, open it ♡',
+  yes: 'yes, open it',
   no: 'not yet',
   again: 'it won’t open. try again?',
 };

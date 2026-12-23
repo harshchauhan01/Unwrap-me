@@ -11,9 +11,9 @@ fetch('/api/me', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : 
 const linkState = new URLSearchParams(location.search).get('link');
 if (linkState) {
   $('#err').textContent = {
-    expired: 'this gift link has expired. ask for a new one, or log in below ♡',
-    used: 'this gift link has been used up. ask for a new one, or log in below ♡',
-  }[linkState] || 'this gift link doesn’t work any more. ask for a new one, or log in below ♡';
+    expired: 'this gift link has expired. ask for a new one, or log in below',
+    used: 'this gift link has been used up. ask for a new one, or log in below',
+  }[linkState] || 'this gift link doesn’t work any more. ask for a new one, or log in below';
   history.replaceState(null, '', '/login');
 }
 
@@ -49,7 +49,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   const username = $('#username').value.trim();
   const password = $('#password').value;
   if (!username) return oops('who is this present for? type your name');
-  if (!password) return oops('and the secret word ♡');
+  if (!password) return oops('and the secret word');
   $('#err').textContent = '';
   const go = $('#go');
   go.disabled = true;
@@ -61,7 +61,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     // in! tear the paper open
     const msg = document.createElement('div');
     msg.className = 'opening-msg';
-    msg.textContent = data.role === 'admin' ? 'hello, admin ♡' : `hi ${data.username} ♡`;
+    msg.textContent = data.role === 'admin' ? 'Hello, admin' : `Hi ${data.username}`;
     document.body.appendChild(msg);
     document.body.classList.add('opening');
     await sleep(reduced ? 150 : 1500);
@@ -69,7 +69,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   } catch (err) {
     oops(err.message === 'Failed to fetch' ? 'can\'t reach the present right now, try again' : err.message);
     go.disabled = false;
-    go.querySelector('.word').textContent = 'unwrap ♡';
+    go.querySelector('.word').textContent = 'unwrap';
     $('#password').select();
   }
 });

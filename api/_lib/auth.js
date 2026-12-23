@@ -107,7 +107,7 @@ export const opensIn = (user) => (user?.opens_at ? Math.max(0, new Date(user.ope
 /** The session, if their present may be opened already; else a 423, so nothing can be seen early. */
 export async function requireOpen(request) {
   const s = await requireSession(request);
-  if (opensIn(s.user) > 0) throw new HttpError(423, 'not yet! your present opens soon ♡');
+  if (opensIn(s.user) > 0) throw new HttpError(423, 'not yet! your present opens soon');
   return s;
 }
 

@@ -208,8 +208,8 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
           <p class="gf-tapme">tap the note</p>
         </div>
         <div class="actions gf-doneactions">
-          ${onMessage ? '<button class="b gf-write" data-tape="candy" type="button"><span class="word">leave a message ♡</span></button>' : ''}
-          <button class="b gf-done" data-tape="gingham" type="button"><span class="word">done ♡</span></button>
+          ${onMessage ? '<button class="b gf-write" data-tape="candy" type="button"><span class="word">leave a message</span></button>' : ''}
+          <button class="b gf-done" data-tape="gingham" type="button"><span class="word">done</span></button>
         </div>
       </div>
 
@@ -220,7 +220,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
           <div class="gf-textwrap"><p class="gf-ghost" aria-hidden="true"></p><p class="gf-text"></p></div>
           <p class="gf-from">from: ${esc(cfg.note.from)}</p>
           ${cfg.pages ? `<button class="gf-personal" type="button">${PAGES.button}</button>` : ''}
-          <div class="actions">${onMessage ? '<button class="b gf-writeback" data-tape="dots" type="button"><span class="word">write back ♡</span></button>' : ''}<button class="b gf-noteclose" data-tape="candy" type="button"><span class="word">close</span></button></div>
+          <div class="actions">${onMessage ? '<button class="b gf-writeback" data-tape="dots" type="button"><span class="word">write back</span></button>' : ''}<button class="b gf-noteclose" data-tape="candy" type="button"><span class="word">close</span></button></div>
         </div>
       </div>
 
@@ -229,11 +229,11 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
           <i class="tape a"></i><i class="tape b"></i>
           <div class="gf-replybody">
             <p class="gf-to">to: ${esc(cfg.note.from || 'whoever made this')}</p>
-            <p class="gf-replyq">want to leave a message? ♡</p>
+            <p class="gf-replyq">want to leave a message?</p>
             <textarea class="gf-replytext" maxlength="1000" rows="5" placeholder="write anything…" aria-label="your message"></textarea>
             <p class="gf-replymeta"><span class="gf-replyerr" role="alert"></span><span class="gf-replycount">0 / 1000</span></p>
             <div class="actions">
-              <button class="b gf-send" data-tape="candy" type="submit"><span class="word">send ♡</span></button>
+              <button class="b gf-send" data-tape="candy" type="submit"><span class="word">send</span></button>
               <button class="b gf-replyclose" data-tape="gingham" type="button"><span class="word">not now</span></button>
             </div>
           </div>
@@ -450,7 +450,7 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     const ta = root.querySelector('.gf-replytext');
     const btn = root.querySelector('.gf-send');
     const text = ta.value.trim();
-    if (!text) { root.querySelector('.gf-replyerr').textContent = 'write something first ♡'; ta.focus(); return; }
+    if (!text) { root.querySelector('.gf-replyerr').textContent = 'write something first'; ta.focus(); return; }
     btn.disabled = true;
     btn.querySelector('.word').textContent = 'sending…';
     try {
@@ -462,13 +462,13 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
       snd('pop');
       const r = root.querySelector('.gf-reply').getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height / 2, 36);
-      root.querySelector('.gf-write .word').textContent = 'write another ♡';
+      root.querySelector('.gf-write .word').textContent = 'write another';
       setTimeout(hideReply, 1900);
     } catch (err) {
       root.querySelector('.gf-replyerr').textContent = err.message || 'couldn’t send it. try again?';
     } finally {
       btn.disabled = false;
-      btn.querySelector('.word').textContent = 'send ♡';
+      btn.querySelector('.word').textContent = 'send';
     }
   }
 

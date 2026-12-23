@@ -4,7 +4,7 @@ import { me, track, logout } from './session.js';
 import { giftSVG } from './gift.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NOPES = ['no peeking!', 'hey! not yet ♡', 'patience…', 'it heard that', 'soon, soon', 'shaking won’t help ♡'];
+const NOPES = ['no peeking!', 'hey! not yet', 'patience…', 'it heard that', 'soon, soon', 'shaking won’t help'];
 
 export let locked = false;
 

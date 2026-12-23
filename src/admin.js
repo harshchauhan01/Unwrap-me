@@ -615,7 +615,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
       <div style="margin-top:22px">${letter({ to: u.note.to || u.username, text: u.note.text || '(the default note)', from: u.note.from })}</div>
       <form class="form form-section" id="pagesForm" style="margin-top:26px" novalidate>
         <h3>Personal note</h3>
-        <p class="muted" style="margin:0">A second, more private message. Under the note above they get a “personal note ♡” button. It asks if they’re sure, then opens a little notebook they can flip through. No pages = no button.</p>
+        <p class="muted" style="margin:0">A second, more private message. Under the note above they get a “personal note” button. It asks if they’re sure, then opens a little notebook they can flip through. No pages = no button.</p>
         <div class="pages" data-pages></div>
         <div><button class="btn" type="button" data-page-add>${I.plus}Add a page</button></div>
         <p class="form-error" role="alert"></p>
@@ -1036,7 +1036,7 @@ views.shop = async function shopView(root) {
     <div class="field" style="margin-bottom:16px"><label for="shopWho">Items for</label><select id="shopWho">${data.users.map((u) => `<option value="${u.id}" ${u.id === shopFor ? 'selected' : ''}>${esc(u.username)}</option>`).join('')}</select></div>
     <div id="shopPage"></div>
     <form class="form shop-form" id="paidForm" style="margin-top:26px">
-      <div class="field"><label for="paidBy">Bill is paid by</label><input id="paidBy" name="paidBy" maxlength="80"><span class="hint">Shown at the end of everyone’s bill as “paid by: …”. Empty = the cuteness ♡.</span></div>
+      <div class="field"><label for="paidBy">Bill is paid by</label><input id="paidBy" name="paidBy" maxlength="80"><span class="hint">Shown at the end of everyone’s bill as “paid by: …”. Empty = the cuteness.</span></div>
       <p class="form-error" role="alert"></p>
       <div class="form-foot"><button class="btn btn-primary" type="submit">Save</button></div>
     </form>
@@ -1207,7 +1207,7 @@ document.addEventListener('click', async (e) => {
   if (t.closest('[data-add-person]')) return addPerson();
   if (t.closest('[data-new-link]')) return newLink();
   const copyLink = t.closest('[data-copy-link]');
-  if (copyLink) return copy(copyLink.dataset.copyLink, 'Link copied. Send it to them ♡');
+  if (copyLink) return copy(copyLink.dataset.copyLink, 'Link copied. Send it to them');
   const copyText = t.closest('[data-copy-text]');
   if (copyText) return copy(copyText.dataset.copyText, 'Message copied');
   const photo = t.closest('[data-view-photo]');

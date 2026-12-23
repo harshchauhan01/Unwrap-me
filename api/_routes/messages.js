@@ -20,7 +20,7 @@ export const POST = route(async (request) => {
   if (s.role !== 'user') return json({ saved: false });
   if (wish && !extrasOf(s.user).wish) throw new HttpError(403, 'wishes are closed right now');
   const [{ n }] = await q(`SELECT count(*) AS n FROM messages WHERE user_id = $1 AND created_at > now() - interval '1 day'`, [s.user.id]);
-  if (Number(n) >= 30) throw new HttpError(429, 'that’s a lot of messages for one day ♡ try again tomorrow');
+  if (Number(n) >= 30) throw new HttpError(429, 'that’s a lot of messages for one day. try again tomorrow');
   const [row] = await q('INSERT INTO messages (user_id, text, stars, kind) VALUES ($1, $2, $3, $4) RETURNING id', [s.user.id, text, wish ? null : stars, wish ? 'wish' : 'message']);
   await logActivity(s, wish ? 'wish_made' : 'message_sent', { id: Number(row.id), length: text.length });
   return json({ saved: true, id: Number(row.id) }, 201);

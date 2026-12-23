@@ -158,7 +158,7 @@ body[data-state="recording"] .rec { display: flex; }
   body.sheet-open .note.hidden { transform: rotate(1.4deg) translateY(10px); }
 }
 
-/* logged in: hide the page until we know who you are (src/session.js), and the "hi ♡ · log out" line */
+/* logged in: hide the page until we know who you are (src/session.js), and the "Hi … · log out" line */
 .auth-pending body { visibility: hidden; }
 #startScreen .who { margin-top: 6px; }
 #startScreen .who b { color: var(--red); }

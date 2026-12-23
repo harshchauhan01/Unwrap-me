@@ -4,7 +4,7 @@ import { me } from './session.js';
 
 export const NAME = {
   ask: 'what should we call you?',
-  sub: 'it goes on your present ♡',
+  sub: 'it goes on your present',
   go: 'that’s me',
   keep: (name) => (name ? `just “${name}” is fine` : 'skip'),
   max: 22, // same as the admin's "name on the wrapping"

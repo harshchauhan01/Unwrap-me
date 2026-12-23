@@ -145,7 +145,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
     readAddress();
     const err = root.querySelector('.sh-err');
     const missing = [...form.elements].find((e) => e.required && !e.value.trim());
-    if (missing) { err.textContent = 'please fill this one in ♡'; missing.focus(); return; }
+    if (missing) { err.textContent = 'please fill this one in'; missing.focus(); return; }
     sending = true;
     const b = form.querySelector('[type=submit]');
     b.disabled = true;

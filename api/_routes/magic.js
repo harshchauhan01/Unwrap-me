@@ -18,12 +18,12 @@ const page = (site) => `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>a present for you ♡</title>
+  <title>a present for you</title>
   <meta name="description" content="someone wrapped this up for you. open it to see what’s inside.">
   <meta name="robots" content="noindex">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="unwrap me">
-  <meta property="og:title" content="a present for you ♡">
+  <meta property="og:title" content="a present for you">
   <meta property="og:description" content="someone wrapped this up for you. open it to see what’s inside.">
   <meta property="og:image" content="${esc(site)}/assets/og.jpg">
   <meta property="og:image:width" content="1200">
@@ -41,8 +41,8 @@ const page = (site) => `<!doctype html>
   </style>
 </head>
 <body>
-  <p id="say" role="status">getting your present ready ♡</p>
-  <button id="open" type="button" hidden>open my present ♡</button>
+  <p id="say" role="status">getting your present ready</p>
+  <button id="open" type="button" hidden>open my present</button>
   <noscript>please turn on JavaScript to open your present</noscript>
   <script>
     const say = document.getElementById('say'), button = document.getElementById('open');
@@ -53,7 +53,7 @@ const page = (site) => `<!doctype html>
       if (busy) return;
       busy = true;
       button.hidden = true;
-      say.textContent = 'getting your present ready ♡';
+      say.textContent = 'getting your present ready';
       try {
         const r = await fetch('/api/magic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: location.pathname.split('/')[2] }) });
         if (!r.ok) throw new Error();
@@ -67,7 +67,7 @@ const page = (site) => `<!doctype html>
     button.addEventListener('click', open);
     // only once someone can see it: a preview or a page loaded ahead of time stays hidden
     const seen = () => !document.prerendering && document.visibilityState === 'visible';
-    if (robot) ask('a present for you ♡');
+    if (robot) ask('a present for you');
     else if (seen()) open();
     else for (const e of ['visibilitychange', 'prerenderingchange']) document.addEventListener(e, () => { if (seen()) open(); });
   </script>

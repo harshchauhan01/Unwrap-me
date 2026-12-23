@@ -1,14 +1,21 @@
-# unwrap me ♡
+# unwrap me
 
 A webcam gift: you're the present. Tear the wrapping paper with your hands, untie the bow, blow the tissue
 away, then rate it, open a present, and read a personal note tucked into a bouquet.
 
-"Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
-and **see the gift ♡** sit at the end of the bottom buttons; they hide while wrapped up again (on phones they wait behind **more**, with the other less used buttons). Once the present is open, it goes straight to the bouquet.
+Before the start page a short film plays (about 17 seconds): the camera comes down through the clouds, under northern
+lights, to a village in the snow; a falling star writes "Happy Christmas"; Santa crosses the moon, comes past and lets a
+present go in slow motion; the wood lights up where it lands; and the camera pushes in until its wrapping paper is the start
+page. It plays each time the page is opened, with **skip** (or Escape) and **sound on**. People whose device asks for less
+motion get a still picture of it for a moment, and nobody sees it before the day their present opens. The words and
+timing are at the top of `src/film.js`; `?nofilm` leaves it out.
 
-Once the present has been opened, **want to explore more? ♡** appears in the top right corner (only for people the
+"Maybe later" on the rating goes on to the present too. From the ta-da on, **rate it ★** (until they've rated)
+and **see the gift** sit at the end of the bottom buttons; they hide while wrapped up again (on phones they wait behind **more**, with the other less used buttons). Once the present is open, it goes straight to the bouquet.
+
+Once the present has been opened, **want to explore more?** appears in the top right corner (only for people the
 admin turned the shop on for, and picked items for): are you sure? (three times) → your message and "do you
-want to proceed?" → *pick your christmas present from your secret santa* → cart → address → a christmas bill, *paid by: the cuteness ♡* (your words).
+want to proceed?" → *pick your christmas present from your secret santa* → cart → address → a christmas bill, *paid by: the cuteness* (your words).
 Nothing is charged. The other words and the currency are in `src/shop-config.js`.
 
 ## Who can use it
@@ -41,15 +48,15 @@ The admin panel (`/admin`) has a sidebar with these pages:
   Files live in the database (JPEG photos ~250 KB, voice ~6 KB a second); uploads stop at `MEDIA_LIMIT_MB`
   (default 350) so the free Neon database never fills up. View, play, download or delete them; deleting a
   person deletes their files.
-- **Messages**: what people write back. After opening their present they can tap "leave a message ♡" (or
-  "write back ♡" on the note) and send you up to 1000 characters; it's saved with their rating. Unread ones
+- **Messages**: what people write back. After opening their present they can tap "leave a message" (or
+  "write back" on the note) and send you up to 1000 characters; it's saved with their rating. Unread ones
   show a count in the sidebar.
 - **Shop items**: pick a person, turn the shop on for them (it's off for everyone to begin with), then add what they can put in their cart (also in their panel's **Shop** tab).
   "Paid by: …" on the bill is set here too, for everyone.
 - **Orders**: what people checked out with in the little shop, anything they suggested that wasn't in it, and the address they gave. Add each person's items
   (name, price, emoji or picture, description), and the message shown before them, in their panel's **Shop** tab. Addresses are only shown to you, and
   are deleted with the order or the person.
-- **Personal note** (a person's Note tab): a second, private message in up to 20 short pages. A "personal note ♡"
+- **Personal note** (a person's Note tab): a second, private message in up to 20 short pages. A "personal note"
   button in their note asks if they're sure, then opens a little notebook to flip through. No pages, no button.
 - **Christmas extras** (a person's **Details** tab): four switches per person, all on by default: face filters
   (nod to swap), falling snow, make a wish, and christmas frames for the photo card. The first three are in a
@@ -105,6 +112,7 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |
 | `login.html`, `src/login.js`, `auth.css` | the login page |
 | `admin.html`, `src/admin.js`, `admin.css` | the admin panel |
+| `src/film.js`, `src/film-art.js`, `film.css` | the opening film: story and camera, its pictures, its buttons |
 | `src/session.js` | sends logged-out visitors to `/login`, records activity |
 | `api/index.js` | the server as one Vercel Function (the free plan allows 12, counted per file); picks the route |
 | `api/_routes/` | the routes: login, logout, me, note, activity, `magic` (gift links at `/g/…`), `media` (uploads), `admin/users`, `admin/links`, `admin/media`, `admin/media-file`, `admin/stats`, `admin/settings`, `admin/activity`, `messages`, `admin/messages`, `shop`, `admin/shop`, `admin/orders` |

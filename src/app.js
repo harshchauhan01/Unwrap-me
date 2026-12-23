@@ -25,6 +25,7 @@ import { FRAMES, frameOf, frameBack, frameFront, frameThumb, greeting } from './
 import { initChristmas } from './christmas.js';
 import { initWish } from './wish.js';
 import { initShop } from './shop.js';
+import { film } from './film.js';
 
 const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -315,7 +316,7 @@ async function start() {
   booth.reset();
   setTimeout(() => puffy.ready(), 1500); // make the puffy stickers before they're wanted
   updateSafe();
-  toast('you\'re all wrapped up ♡', 2600);
+  toast('you\'re all wrapped up', 2600);
 
   $('#modelNote').textContent = 'loading hand tracking…';
   try {
@@ -525,7 +526,7 @@ function applyOut(out, now, dt) {
         held.delete(h.id);
         untiedOnce = true;
         sound?.untie();
-        toast('untied ♡', 1600);
+        toast('untied', 1600);
       }
     } else if (what === 'scrap') fx.moveHeld(h.id, h.view.pinch.x, h.view.pinch.y, dt);
     else if (what === 'sticker') stickers.move(h.id, h.view.pinch.x, h.view.pinch.y, dt);
@@ -751,7 +752,7 @@ function offerSheet() {
   if (state !== 'live' || timing || timer.shown || christmas.shown) return void setTimeout(offerSheet, 3000);
   if (!revealed) return;
   setPuffy(true);
-  toast('a sheet of puffy stickers for you ♡', 2400);
+  toast('a sheet of puffy stickers for you', 2400);
 }
 
 function checkReveal(now) {
@@ -774,7 +775,7 @@ function updateWorld(dt, now) {
   // most of the bubbles popped: the flat sheet slides away
   if (bubblesDirty) {
     bubblesDirty = false;
-    if (!bubbles.sliding && !bubbles.gone && bubbles.poppedShare() >= 0.6) { bubbles.slideAway(); sound?.plastic(); toast('all popped ♡', 1800); }
+    if (!bubbles.sliding && !bubbles.gone && bubbles.poppedShare() >= 0.6) { bubbles.slideAway(); sound?.plastic(); toast('all popped', 1800); }
   }
   if (ripAnim && now - ripAnim.t0 >= TUNE.ripMs) {
     ripAnim = null;
@@ -833,7 +834,7 @@ function updateWorld(dt, now) {
       booth.printOut(performance.now());
       sound?.whirr();
       $('#stripBtn').hidden = false;
-      setTimeout(() => toast('tap the strip to save it ♡', 3200), 1800);
+      setTimeout(() => toast('tap the strip to save it', 3200), 1800);
     }, 900);
   }
   boothWatch(now);
@@ -908,6 +909,7 @@ let lastT = performance.now();
 let fps = 0, frameMs = 0;
 function loop(now, pumped = false) {
   if (!pumped) schedule(loop);
+  if (film.holding && !pumped) { lastT = now; return; } // (behind the film: the stage it needs is drawn already)
   // never backwards (a frame stamped before the last one would run time in reverse)
   const dt = clamp((now - lastT) / 1000, 0, 0.05);
   lastT = Math.max(lastT, now);
@@ -1084,7 +1086,7 @@ function takeShot(auto = false) {
   if (mediaOn()) { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => upload('photo', b)); }
   $('#cardBtn').hidden = false;
   if (auto) toast(phone.matches ? 'your photo card is ready: tap “more”' : 'ta-da! your photo card is ready: tap “my card”', 3200);
-  else if (state === 'recording') toast('got it! your photo is waiting for after the video ♡', 2600);
+  else if (state === 'recording') toast('got it! your photo is waiting for after the video', 2600);
   else openCard();
 }
 
@@ -1157,7 +1159,7 @@ function drawCard(cv) {
 
 function openCard() {
   if (!shot) return;
-  if (state === 'recording') return toast('your card is waiting for after the video ♡'); // (opening it would lose the video)
+  if (state === 'recording') return toast('your card is waiting for after the video'); // (opening it would lose the video)
   showStrip(false);
   $('#stripBtn').hidden = !booth.strip;
   $('#cardView').hidden = false;
@@ -1203,7 +1205,7 @@ function voiceOn() {
   if (mediaOn()) {
     try {
       voiceRec = startVoiceRecorder(micStream);
-      toast('recording your voice too ♡', 2200);
+      toast('recording your voice too', 2200);
     } catch (err) { console.warn('voice clip not recorded', err); }
   }
 }
@@ -1350,7 +1352,7 @@ const christmas = initChristmas({
   onFilter: (id) => { filters.pick(id, performance.now()); if (id) trackOnce('filter_on', FILTERS.find((f) => f.id === id).name); },
   onSnow: (on) => { snow.toggle(on); if (on) trackOnce('snow_on'); },
   onWish: () => {
-    if (state !== 'live' || timing) return toast('make a wish after the video ♡'); // (it would stop the recording)
+    if (state !== 'live' || timing) return toast('make a wish after the video'); // (it would stop the recording)
     christmas.close();
     wish.open();
   },
@@ -1580,6 +1582,7 @@ Promise.race([Promise.all(F.load().map((f) => document.fonts.load(f))), sleep(20
   setFrame(frame);
   setMusic(musicOn, false);
   setState('start');
-  schedule(loop);
+  loop(performance.now());
+  if (film.on) film.ready({ stage, view: () => view, sound: () => (sound ??= new Sound()) }); // (its present is this very page)
   if (params.has('autostart')) start();
 });

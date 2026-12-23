@@ -10,21 +10,21 @@ export const GIFT_CONFIG = {
 
   rating: {
     title: 'how was it?',
-    sub: 'rate your unwrapping ♡',
-    thanks: ['oh no…', 'hmm, okay', 'thank you ♡', 'yay! ♡', 'best present ever ♡'],
+    sub: 'rate your unwrapping',
+    thanks: ['oh no…', 'hmm, okay', 'thank you', 'yay!', 'best present ever'],
   },
 
   // rating above the threshold
   high: {
     title: 'merry christmas!',
-    sub: 'you got a present ♡',
+    sub: 'you got a present',
     hint: 'tap the present to open it',
   },
 
   // rating at or below the threshold
   low: {
     title: 'ohh, it\'s fine',
-    sub: 'we have a gift for you anyway. you can open it if you want ♡',
+    sub: 'we have a gift for you anyway. you can open it if you want',
     open: 'open it',
     skip: 'no thanks',
   },
@@ -32,13 +32,13 @@ export const GIFT_CONFIG = {
   // "maybe later" on the rating (the buttons say the same as above)
   later: {
     title: 'no rush',
-    sub: 'there is a gift for you. do you want to open it? ♡',
+    sub: 'there is a gift for you. do you want to open it?',
   },
 
   // the note tucked into the bouquet (the text keeps its line breaks)
   note: {
     to: 'you',
-    text: 'merry christmas!\n\nthank you for being the best present this year.\nmay your days be full of warm lights, soft snow and people who make you smile.\n\nwith love ♡',
+    text: 'merry christmas!\n\nthank you for being the best present this year.\nmay your days be full of warm lights, soft snow and people who make you smile.\n\nwith love',
     from: 'the unwrap me elves',
   },
 };

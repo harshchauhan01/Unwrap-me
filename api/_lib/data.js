@@ -5,7 +5,7 @@ import { adminName, normName } from './auth.js';
 
 export const DEFAULT_NOTE = {
   to: 'you',
-  text: 'merry christmas!\n\nthank you for being the best present this year.\nmay your days be full of warm lights, soft snow and people who make you smile.\n\nwith love ♡',
+  text: 'merry christmas!\n\nthank you for being the best present this year.\nmay your days be full of warm lights, soft snow and people who make you smile.\n\nwith love',
   from: 'the unwrap me elves',
 };
 

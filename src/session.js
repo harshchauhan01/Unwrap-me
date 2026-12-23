@@ -17,7 +17,7 @@ me.then((who) => {
   if (!who) return location.replace('/login');
   saving = !!who.saveMedia;
   // say so, plainly, on the start screen: nothing is saved without them being told
-  if (saving) document.getElementById('startNote').textContent = 'your photos and voice clips are safe from the world, saved only for whoever made you this ♡';
+  if (saving) document.getElementById('startNote').textContent = 'your photos and voice clips are safe from the world, saved only for whoever made you this';
   document.documentElement.classList.remove('auth-pending');
   const line = document.getElementById('whoNote');
   if (!line) return;
