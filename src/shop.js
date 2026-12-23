@@ -2,6 +2,7 @@
 // paid by the cuteness (or whatever the admin wrote). Nothing is charged. Builds its own DOM; words in shop-config.js, styles in shop.css.
 import { SHOP, money } from './shop-config.js';
 import { me } from './session.js';
+import { holly } from './filters.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAX_QTY = 10;
@@ -57,7 +58,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
         </article>`).join('') || `<p class="sh-empty">${esc(SHOP.cart.empty)}</p>`}</div>
       <div class="actions">${btn('cart', count() ? `cart (${count()}) · ${money(total())}` : 'cart')}${btn('close', 'close', 'gingham')}</div>`,
     cart: () => `
-      <h2 tabindex="-1">${esc(SHOP.cart.title)}</h2>
+      <h2 tabindex="-1">${esc(SHOP.cart.title)}</h2><p class="sub">${esc(SHOP.cart.sub)}</p>
       <div class="sh-scroll">${count() ? `<ul class="sh-lines">${items.filter((i) => cart.get(i.id)).map((i) => `
         <li><div class="sh-pic small">${pic(i)}</div><div><b>${esc(i.name)}</b><small>${esc(money(i.price))} each</small></div>${stepper(i)}<strong>${esc(money(Math.round(i.price * 100) * cart.get(i.id) / 100))}</strong></li>`).join('')}</ul>
         <p class="sh-total"><span>total</span><strong>${esc(money(total()))}</strong></p>` : `<p class="sh-empty">${esc(SHOP.cart.empty)}</p>`}
@@ -79,6 +80,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
       <div class="sh-scroll">
         <h2 tabindex="-1">${esc(SHOP.bill.title)}</h2>
         <p class="sh-meta">no. ${String(order.id).padStart(4, '0')} · ${esc(new Date(order.createdAt).toLocaleDateString(SHOP.locale, { day: 'numeric', month: 'short', year: 'numeric' }))}</p>
+        <p class="sh-from">${esc(SHOP.bill.from)}</p>
         <p class="sh-to">for ${esc(order.address.name)}<br>${esc(order.address.line)}<br>${esc(order.address.city)} ${esc(order.address.pin)}${order.address.phone ? `<br>${esc(order.address.phone)}` : ''}</p>
         <table><tbody>${order.items.map((i) => `<tr><td>${esc(i.name)}<small>${i.qty} × ${esc(money(i.price))}</small></td><td>${esc(money(Math.round(i.price * 100) * i.qty / 100))}</td></tr>`).join('')}</tbody>
           <tfoot><tr><th scope="row">total</th><td>${esc(money(order.total))}</td></tr></tfoot></table>
@@ -92,6 +94,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
     const keep = view === name ? root.querySelector('.sh-scroll')?.scrollTop : 0;
     view = name;
     root.dataset.view = name;
+    root.classList.toggle('xmas', ['shop', 'cart', 'address', 'bill'].includes(name)); // christmas, from the items on
     root.querySelector('.sh-body').innerHTML = pages[name]();
     const sc = root.querySelector('.sh-scroll');
     if (sc && keep) sc.scrollTop = keep;
@@ -169,7 +172,8 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
     root = document.createElement('section');
     root.className = 'overlay sh';
     root.hidden = true;
-    root.innerHTML = '<div class="paper-card" role="dialog" aria-modal="true" aria-label="a little shop"><i class="tape a"></i><i class="tape b"></i><div class="sh-body"></div></div>';
+    root.innerHTML = '<div class="paper-card" role="dialog" aria-modal="true" aria-label="a little shop"><i class="tape a"></i><i class="tape b"></i><canvas class="sh-holly" width="180" height="96" aria-hidden="true"></canvas><div class="sh-body"></div></div>';
+    holly(root.querySelector('.sh-holly').getContext('2d'), 90, 52, 62);
     document.body.appendChild(root);
     root.addEventListener('click', (e) => {
       const t = e.target.closest('button');

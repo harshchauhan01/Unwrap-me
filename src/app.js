@@ -17,6 +17,12 @@ import { F } from './fonts.js';
 import { initGift } from './gift.js';
 import { locked } from './lock.js';
 import { initTimer } from './timer.js';
+import { initCoach } from './coach.js';
+import { FILTERS, Filters } from './filters.js';
+import { Snow } from './snow.js';
+import { FRAMES, frameOf, frameBack, frameFront, frameThumb, greeting } from './frames.js';
+import { initChristmas } from './christmas.js';
+import { initWish } from './wish.js';
 import { initShop } from './shop.js';
 
 const $ = (s) => document.querySelector(s);
@@ -149,6 +155,8 @@ let pops = 0, lastPopSound = 0, bubblesDirty = false;
 let blow = null, blowLevel = 0, blowAcc = 0, wispAcc = 0;
 let micStream = null; // the microphone: for blowing, and their voice in recordings
 let faceLm = null, face = null, lipsOn = 0, blowAt = null;
+const filters = new Filters(), snow = new Snow();
+let extras = {}; // the christmas extras this person has (the admin can turn each one off)
 let headBow = null; // smoothed placement of the bow on your head
 
 function setState(s) {
@@ -159,7 +167,7 @@ function setState(s) {
   $('#cardBtn').disabled = !live;
   $('#wrapBtn').disabled = !live;
   $('#frameBtn').disabled = s !== 'live';
-  $('#stickersBtn').disabled = !live;
+  $('#stickersBtn').disabled = $('#christmasBtn').disabled = !live;
   $('#rateBtn').disabled = $('#giftBtn').disabled = $('#exploreBtn').disabled = s !== 'live';
 }
 
@@ -197,28 +205,37 @@ function toast(msg, ms = 2600) {
 }
 
 // the paper note: one step at a time
-let hintNow = '';
-function updateHint() {
-  let h;
+let drawn = 0; // how many pictures the stage has drawn
+let hintNow = '', lastDid = '', didAt = 0;
+const coach = initCoach($('#coach'));
+function updateHint(now) {
+  let h, demo = '';
   const paperLeft = paperCover.left();
   if (state === 'start') h = '';
   else if (ripAnim || wrapAnim) h = hintNow;
   else if (puffy.open && !puffyOnce) h = '<b>rest a fingertip</b> on a sticker till it peels off (or pinch it), then hold it still on your face';
   else if (revealed) h = 'ta-da! you\'re the present. sweep <b>both hands</b> in from the sides to wrap yourself up again';
-  else if (paperLeft < TUNE.revealPaper + 0.04 && bubbles.done) h = 'almost! pucker up and <b>blow</b> the tissue away (or swipe it)';
-  else if (paperLeft < 0.5 && !bubbles.done) h = '<b>pop</b> the bubble wrap: poke it, pinch it, or run a flat hand over it · bunch your fingers to scrunch a handful';
-  else if (!tornOnce && rattles < 2) h = 'make a <b>fist</b> and shake it: what\'s inside? then <b>point</b> to poke a hole';
-  else if (!tornOnce) h = '<b>point</b> a finger to poke a hole and tear';
-  else if (!peeledOnce && stickers.onPaper) h = '<b>pinch</b> the sticker to peel it off… then let go and it sticks to your cheek';
-  else if (!grabbedOnce) h = '<b>pinch</b> a bit of paper (thumb to any finger) and pull it off · <b>swipe</b> a flat hand to rip';
-  else if (!scrunchedOnce) h = 'bunch <b>all your fingers</b> to your thumb to grab a handful and scrunch it up, then open to toss it';
-  else if (ribbon.tied && !untiedOnce) h = '<b>pinch</b> the bow\'s tail and pull to untie it';
-  else h = 'pinch with <b>both hands</b> together and pull apart to rip it open';
+  else if (paperLeft < TUNE.revealPaper + 0.04 && bubbles.done) [demo, h] = ['blow', 'almost! pucker up and <b>blow</b> the tissue away (or swipe it)'];
+  else if (paperLeft < 0.5 && !bubbles.done) [demo, h] = ['pop', '<b>pop</b> the bubble wrap: poke it, pinch it, or run a flat hand over it · bunch your fingers to scrunch a handful'];
+  else if (!tornOnce && rattles < 2) [demo, h] = ['shake', 'make a <b>fist</b> and shake it: what\'s inside? then <b>point</b> to poke a hole'];
+  else if (!tornOnce) [demo, h] = ['point', '<b>point</b> a finger to poke a hole and tear'];
+  else if (!peeledOnce && stickers.onPaper) [demo, h] = ['sticker', '<b>pinch</b> the sticker to peel it off, then let go to toss it'];
+  else if (!grabbedOnce) [demo, h] = ['pinch', '<b>pinch</b> a bit of paper (thumb to any finger) and pull it off · <b>swipe</b> a flat hand to rip'];
+  else if (!scrunchedOnce) [demo, h] = ['bunch', 'bunch <b>all your fingers</b> to your thumb to grab a handful and scrunch it up, then open to toss it'];
+  else if (ribbon.tied && !untiedOnce) [demo, h] = ['bow', '<b>pinch</b> the bow\'s tail and pull to untie it'];
+  else [demo, h] = ['rip', 'pinch with <b>both hands</b> together and pull apart to rip it open'];
   if (h !== hintNow) {
     hintNow = h;
     $('#hintText').innerHTML = h;
     $('#hint').classList.toggle('hidden', !h);
   }
+  // nothing's happening? the little helper shows how it's done, until something does
+  const did = `${h}|${rattles}|${Math.round(paperLeft * 100)}|${Math.round(tissueCover.left() * 50)}|${pops}|${held.size}|${ribbon.state}|${puffy.placed.length}`;
+  if (did !== lastDid) { lastDid = did; didAt = now; }
+  // (only until they've been unwrapped: after that they know how, and the words are enough)
+  if (demo && !unwrappedOnce && canShoot() && !timing && !timer.shown && !christmas.shown && now - didAt > 6000) {
+    coach.draw(demo, now, { hands: lastOut?.hands ?? [], face: !!face && now - face.at < 1500, ready: !!landmarker || DEBUG });
+  } else coach.hide();
 }
 
 // ---- camera + tracking -------------------------------------------------------------
@@ -333,6 +350,7 @@ function readFace(now) {
   const l = P(234), r = P(454);
   const m = toStage({ x: (lm[13].x + lm[14].x) / 2, y: (lm[13].y + lm[14].y) / 2 });
   face = { top: P(10), eyeA: P(33), eyeB: P(263), w: Math.hypot(r.x - l.x, r.y - l.y), mouth: m, pucker: score('mouthPucker'), funnel: score('mouthFunnel'), at: now,
+    nose: P(1), earA: l, earB: r, eyesShut: Math.min(score('eyeBlinkLeft'), score('eyeBlinkRight')) > 0.45,
     // where stickers go: the apples of your cheeks, your forehead (to one side), your chin
     spots: { cheekA: P(50), cheekB: P(280), brow: mid(P(151), P(67)), chin: P(199) } };
   face.roll = faceRoll(face);
@@ -343,6 +361,7 @@ function faceRoll(f) {
   if (Math.abs(roll) > Math.PI / 2) roll += Math.PI; // the mirrored eye order
   return roll;
 }
+const pretend = { nod: 0, shake: 0, eyesShut: false }; // (for trying things out with ?fake)
 // the painted test camera has a person in a known place: give them a face too
 function fakeFace(now) {
   const s = now / 1000;
@@ -350,6 +369,7 @@ function fakeFace(now) {
   const q = (x, y) => toStage({ x: x / 1280, y: y / 720 });
   const top = q(px, py - 128), a = q(px - 38, py + 4), b = q(px + 38, py + 4);
   face = { top, eyeA: a, eyeB: b, w: (216 / 1280) * geo.dw, mouth: q(px, py + 56), pucker: keys.has('b') ? 0.9 : 0, funnel: 0, at: now,
+    nose: q(px + pretend.shake * 40, py + 28 + pretend.nod * 14), earA: q(px - 108, py + 10), earB: q(px + 108, py + 10), eyesShut: pretend.eyesShut,
     spots: { cheekA: q(px - 60, py + 44), cheekB: q(px + 60, py + 44), brow: q(px - 46, py - 70), chin: q(px, py + 100) } };
   face.roll = faceRoll(face);
 }
@@ -531,7 +551,7 @@ function handle(e, now) {
         break;
       }
       if (puffy.covers(e.x, e.y)) break; // on the sheet, between stickers: not the paper behind
-      if (stickers.grab(e.id, e.x, e.y, face)) {
+      if (stickers.grab(e.id, e.x, e.y)) {
         held.set(e.id, 'sticker');
         peeledOnce = true;
         sound.peel();
@@ -585,7 +605,7 @@ function handle(e, now) {
       held.delete(e.id);
       if (what === 'ribbon') ribbon.letGo();
       else if (what === 'scrap') { fx.drop(e.id, e.v); sound.crinkle(4, 0.1); }
-      else if (what === 'sticker' && stickers.release(e.id, face, now)) setTimeout(() => sound?.boop(), 250);
+      else if (what === 'sticker' && stickers.release(e.id)) setTimeout(() => sound?.boop(), 250);
       else if (what === 'puffy') {
         const where = puffy.release(e.id, face, now);
         noTearUntil.set(e.id, now + 900);
@@ -614,7 +634,7 @@ function handle(e, now) {
 }
 
 function startRip(x) {
-  for (const [id, what] of held) { if (what === 'scrap') fx.drop(id); if (what === 'sticker') stickers.release(id, face, performance.now()); if (what === 'puffy') puffy.release(id, face, performance.now()); }
+  for (const [id, what] of held) { if (what === 'scrap') fx.drop(id); if (what === 'sticker') stickers.release(id); if (what === 'puffy') puffy.release(id, face, performance.now()); }
   held.clear();
   stickers.fallFromPaper();
   ribbon.fly();
@@ -630,7 +650,7 @@ function startRip(x) {
 function startWrap() {
   if (ripAnim || wrapAnim) return;
   fx.dropAll();
-  for (const [id, what] of held) { if (what === 'sticker') stickers.release(id, face, performance.now()); if (what === 'puffy') puffy.release(id, face, performance.now()); }
+  for (const [id, what] of held) { if (what === 'sticker') stickers.release(id); if (what === 'puffy') puffy.release(id, face, performance.now()); }
   held.clear();
   stickers.onPaper = null; // the old paper (and its sticker, if you left it) goes under the new one
   puffy.paperCovered();
@@ -693,13 +713,22 @@ function tada(now) {
   fx.tadaText(tx, clamp(ty, H * 0.12, H * 0.8));
   // a present for the present: a sheet of puffy stickers slides in (the first time)
   // (after the peek strip has printed and had its moment)
-  if (!puffy.everOpened) setTimeout(() => { if (['live', 'recording'].includes(state) && !puffy.open) { setPuffy(true); toast('a sheet of puffy stickers for you ♡', 2400); } }, 7200);
+  if (!puffy.everOpened) setTimeout(offerSheet, 7200);
   sound?.tada();
   unwrappedOnce = true;
   setTimeout(() => askRating(), 25000);
   revealed = { at: now, shot: false, sprite: bowSprite(spec(), 160 * K) };
   headBow = null;
+  $('#recBtn').hidden = $('#photoBtn').hidden = $('#stickersBtn').hidden = false; // (from the first ta-da on)
   giftButtons();
+}
+// the first sheet of stickers slides in by itself, but never into a photo or a video
+function offerSheet() {
+  if (puffy.everOpened) return;
+  if (state !== 'live' || timing || timer.shown || christmas.shown) return void setTimeout(offerSheet, 3000);
+  if (!revealed) return;
+  setPuffy(true);
+  toast('a sheet of puffy stickers for you ♡', 2400);
 }
 
 function checkReveal(now) {
@@ -713,8 +742,12 @@ function updateWorld(dt, now) {
   ribbon.update(dt);
   fx.update(dt);
   bubbles.update(dt);
-  stickers.update(dt, face, now, (x, y) => paperCover.near(x, y, 30 * K));
+  stickers.update(dt, (x, y) => paperCover.near(x, y, 30 * K));
   puffy.update(dt, face, now);
+  // christmas extras: a nod swaps the filter, and the snow falls (only while you're unwrapped)
+  if (revealed && ['live', 'recording', 'rec-countdown'].includes(state) && filters.nodded(face)) { filters.next(now); sound?.boop(); christmas.refresh(); }
+  if (revealed) snow.update(dt, now, { W, H, K, face, hands: lastOut?.hands ?? [], blow: blowLevel, blowAt, bareHead: !filters.id });
+  else snow.clear();
   // most of the bubbles popped: the flat sheet slides away
   if (bubblesDirty) {
     bubblesDirty = false;
@@ -876,7 +909,7 @@ function loop(now, pumped = false) {
     else if (camHands) applyOut(engine.update(camHands, now, ctx), now, dt);
   }
   updateWorld(dt, now);
-  updateHint();
+  updateHint(now);
 
   if (paperCover.version !== paperCover.sent) { renderer.upload('paperMask', paperCover.canvas, true); paperCover.sent = paperCover.version; }
   if (tissueCover.version !== tissueCover.sent) { renderer.upload('tissueMask', tissueCover.canvas); tissueCover.sent = tissueCover.version; }
@@ -907,12 +940,14 @@ function loop(now, pumped = false) {
     sctx.restore();
   }
   fx.draw(sctx);
-  drawHeadBow(sctx, now);
+  if (!revealed || !filters.draw(sctx, face, now, glCanvas)) drawHeadBow(sctx, now);
   stickers.drawTop(sctx);
   // puffy stickers: the ones on you, the sheet in front of you, the one in your fingers
   puffy.drawPlaced(sctx, (x, y) => paperCover.at(x, y));
+  if (revealed) snow.draw(sctx, now);
   puffy.drawSheet(sctx);
   puffy.drawHeld(sctx);
+  drawn++;
   booth.draw(sctx, now, W, H, safe.x);
   if (flash > 0) { sctx.fillStyle = `rgba(255,252,245,${flash * 0.85})`; sctx.fillRect(0, 0, W, H); }
   drawUI(now);
@@ -1015,6 +1050,7 @@ function arrows(x, y, gap, now, dir = 1, only = 0) {
 // ---- the photo card ----------------------------------------------------------------------
 
 let shot = null; // a copy of the stage at the moment
+let cardFrame = 'plain', myName = '';
 function takeShot(auto = false) {
   shot = document.createElement('canvas');
   shot.width = W;
@@ -1046,13 +1082,15 @@ function drawCard(cv) {
   cv.width = cw;
   cv.height = chh;
   const c = cv.getContext('2d');
-  c.fillStyle = '#fbf6ec';
+  const fr = frameOf(cardFrame), festive = fr.id !== 'plain';
+  c.fillStyle = fr.paper;
   c.fillRect(0, 0, cw, chh);
   for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(80,45,15,${rnd(0.02, 0.06)})`; c.fillRect(rnd(0, cw), rnd(0, chh), rnd(1, 3), rnd(1, 3)); }
+  frameBack(c, fr.id, { cw, chh });
   // the photo, on a white mount, slightly tilted
   c.save();
   c.translate(cw / 2, pad + 12 + ph / 2);
-  c.rotate(-0.012);
+  if (!festive) c.rotate(-0.012);
   c.shadowColor = 'rgba(60,30,10,0.25)';
   c.shadowBlur = 18;
   c.shadowOffsetY = 6;
@@ -1070,12 +1108,12 @@ function drawCard(cv) {
     else { c.fillStyle = 'rgba(236,222,196,0.82)'; c.fillRect(-80, -18, 160, 36); }
     c.restore();
   };
-  tape(pad + 30, pad + 6, -0.6, true);
-  tape(cw - pad - 30, pad + 6, 0.55, false);
+  if (!festive) { tape(pad + 30, pad + 6, -0.6, true); tape(cw - pad - 30, pad + 6, 0.55, false); }
+  else frameFront(c, fr.id, { cw, chh, photo: { x: pad, y: pad, w: pw + 24, h: ph + 24 } });
   // to / from, handwritten
-  const to = $('#toField').value.trim() || 'you', from = $('#fromField').value.trim() || 'me';
+  const to = $('#toField').value.trim() || 'you', from = $('#fromField').value.trim() || (festive && myName) || 'me';
   const ty = pad + 24 + ph + 30;
-  c.fillStyle = '#2a1c14';
+  c.fillStyle = fr.ink;
   c.textBaseline = 'top';
   c.font = F.hand(64);
   c.textAlign = 'left';
@@ -1083,13 +1121,14 @@ function drawCard(cv) {
   c.textAlign = 'right';
   c.fillText(`from: ${from}`, cw - pad - 8, ty + 4);
   c.textAlign = 'center';
-  c.fillStyle = '#c3303a';
+  c.fillStyle = fr.accent;
   c.font = F.brush(76);
-  c.fillText('you\'re my present', cw / 2, ty + 78);
+  c.fillText(festive ? greeting() : 'you\'re my present', cw / 2, ty + 78, cw - pad * 2 - 40);
   const d = new Date();
-  c.fillStyle = 'rgba(42,28,20,0.6)';
+  c.globalAlpha = 0.65;
+  c.fillStyle = fr.ink;
   c.font = F.type(20);
-  c.fillText(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase(), cw / 2, chh - 34);
+  if (!festive) c.fillText(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toLowerCase(), cw / 2, chh - 34);
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
@@ -1171,13 +1210,25 @@ async function countdown(kind, secs, ok) {
   return done;
 }
 const canShoot = () => ['live', 'recording'].includes(state);
+// the sticker sheet goes away before a photo or a video (the ones you're wearing stay)
+async function clearSheet() {
+  if (puffy.open) setPuffy(false);
+  if (!puffy.visible) return;
+  for (let i = 0; i < 25 && puffy.visible; i++) await sleep(20);
+  puffy.slide = 0; // a slow device: don't wait for the rest of the slide
+  const seen = drawn;
+  for (let i = 0; i < 100 && drawn === seen; i++) await sleep(20); // gone from the picture itself, too
+}
 async function photoIn(secs) {
+  if (!canShoot() || timing) return;
+  await clearSheet();
   if (!canShoot() || timing) return;
   if (!secs || await countdown('photo', secs, canShoot)) takeShot(false);
 }
 async function startRecording(secs = 0) {
   if (state !== 'live' || timing) return;
   setState('rec-countdown');
+  await clearSheet();
   if (secs && !(await countdown('video', secs, () => state === 'rec-countdown'))) {
     if (state === 'rec-countdown') setState('live');
     return;
@@ -1256,17 +1307,73 @@ const shop = initShop({
   onReady: () => giftButtons(),
 });
 $('#exploreBtn .word').textContent = shop.words.button;
+// the christmas extras (src/christmas.js, src/wish.js): nothing starts until they pick it
+const wish = initWish({
+  eyes: () => ({ seen: !!face && performance.now() - face.at < 900, closed: !!face?.eyesShut }),
+  getSound: () => sound,
+  onSend: (text) => sendMessage(text, null, 'wish'),
+  onOpen: () => setState('wish'),
+  onClose: () => setState('live'),
+});
+const tracked = new Set();
+const trackOnce = (type, what = '') => { if (tracked.has(type + what)) return; tracked.add(type + what); track(type, what ? { name: what } : undefined); };
+const christmas = initChristmas({
+  dock: $('.dock'),
+  opener: $('#christmasBtn'),
+  has: () => extras,
+  getState: () => ({ filter: filters.id, snow: snow.on }),
+  onSound: () => sound?.boop(),
+  onClose: () => updateSafe(),
+  onFilter: (id) => { filters.pick(id, performance.now()); if (id) trackOnce('filter_on', FILTERS.find((f) => f.id === id).name); },
+  onSnow: (on) => { snow.toggle(on); if (on) trackOnce('snow_on'); },
+  onWish: () => {
+    if (state !== 'live' || timing) return toast('make a wish after the video ♡'); // (it would stop the recording)
+    christmas.close();
+    wish.open();
+  },
+});
+$('#christmasBtn').addEventListener('click', () => {
+  if (!canShoot() || $('#christmasBtn').hidden) return;
+  if (puffy.open) setPuffy(false);
+  christmas.open();
+});
+// the frames, on the photo card
+for (const f of FRAMES) {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'frame-pick' });
+  b.dataset.frame = f.id;
+  b.append(frameThumb(f.id), f.name);
+  $('#frames').append(b);
+}
+function showFrames() { for (const b of $('#frames').children) b.setAttribute('aria-pressed', String(b.dataset.frame === cardFrame)); }
+$('#frames').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-frame]');
+  if (!b || !shot) return;
+  cardFrame = b.dataset.frame;
+  if (cardFrame !== 'plain') trackOnce('frame_pick', frameOf(cardFrame).name);
+  showFrames();
+  renderCard();
+});
+me.then((who) => {
+  extras = who?.extras ?? {};
+  $('#frames').hidden = !extras.frames;
+  $('#cardView').classList.toggle('has-frames', !!extras.frames);
+  myName = who?.name ?? '';
+  showFrames();
+  giftButtons();
+});
 // "rate it" (until you have) and "see the gift": only while you're unwrapped, from the ta-da on
 function giftButtons() {
   $('#rateBtn').hidden = !revealed || gift.rating > 0;
   $('#giftBtn').hidden = !revealed;
+  $('#christmasBtn').hidden = !revealed || !(extras.filters || extras.snow || extras.wish);
+  if (!revealed) christmas.close();
   $('#exploreBtn').hidden = !gift.opened || !shop.ready; // the last thing: once the present has been opened
   updateSafe(); // (the buttons may take another row)
 }
 // asked once per visit, after you've been unwrapped: when you close your card or video, or a while after the ta-da
 function askRating(delay = 0) {
   if (giftAsked || !unwrappedOnce) return;
-  setTimeout(() => { if (giftAsked || state !== 'live') return; if (timing || timer.shown) return askRating(4000); giftAsked = true; gift.show(); }, delay);
+  setTimeout(() => { if (giftAsked || state !== 'live') return; if (timing || timer.shown || christmas.shown) return askRating(4000); giftAsked = true; gift.show(); }, delay);
 }
 if (params.has('gift')) me.then((who) => who && !locked && gift.show()); // ?gift jumps straight to it (for trying it out)
 
@@ -1288,14 +1395,19 @@ const timer = initTimer({
 });
 const hidden = () => document.body.classList.contains('clean');
 $('#recBtn').addEventListener('click', () => {
+  if (!unwrappedOnce) return; // (hidden until you've been unwrapped: this is for the R key)
   if (state === 'recording') return stopRecording();
   if (timing?.kind === 'video') return timing.stop();
   if (state !== 'live') return;
+  christmas.close();
+  if (puffy.open) setPuffy(false);
   if (hidden()) startRecording(); else timer.open('video', $('#recBtn'));
 });
 $('#photoBtn').addEventListener('click', () => {
   if (timing?.kind === 'photo') return timing.stop();
-  if (!canShoot()) return;
+  if (!canShoot() || !unwrappedOnce) return;
+  christmas.close();
+  if (puffy.open) setPuffy(false);
   if (hidden()) photoIn(0); else timer.open('photo', $('#photoBtn'));
 });
 $('#cardBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state) && shot) openCard(); });
@@ -1325,7 +1437,7 @@ stage.addEventListener('pointermove', (e) => { stage.style.cursor = onStrip(e) ?
 $('#wrapBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state)) startWrap(); });
 $('#frameBtn').addEventListener('click', () => { if (state === 'live') setFrame(frame === 'tall' ? 'wide' : 'tall', true); });
 $('#musicBtn').addEventListener('click', () => setMusic(!musicOn));
-$('#stickersBtn').addEventListener('click', () => { if (['live', 'recording'].includes(state)) setPuffy(!puffy.open); });
+$('#stickersBtn').addEventListener('click', () => { if (!unwrappedOnce || !canShoot()) return; christmas.close(); setPuffy(!puffy.open); });
 $('#againBtn').addEventListener('click', closeReview);
 $('#cardClose').addEventListener('click', closeCard);
 for (const id of ['#toField', '#fromField']) $(id).addEventListener('input', () => shot && $('#cardView').dataset.mode !== 'strip' && renderCard());
@@ -1360,6 +1472,7 @@ addEventListener('keydown', (e) => {
   if (key === 'r' && !e.repeat) return $('#recBtn').click();
   if (key === 'p' && !e.repeat) return $('#photoBtn').click();
   if (key === 'h') return void document.body.classList.toggle('clean');
+  if (key === 'c' && !e.repeat) return $('#christmasBtn').click();
   if (key === 't' && !e.repeat) return $('#stickersBtn').click();
   if (key === 'k') return void (showCursors = !showCursors);
   if (key === 'm' && !e.repeat) return setMusic(!musicOn);
@@ -1390,7 +1503,8 @@ if (DEBUG) {
 }
 // a handle for tests and the console
 window.__uw = {
-  get state() { return { state, W, H, frame, paper: spec().id, paperLeft: paperCover.left(), tissueLeft: tissueCover.left(), bubbleSheet: bubbles.sheet.left(), popped: bubbles.poppedShare(), bubblesDone: bubbles.done, sliding: bubbles.sliding, ribbon: ribbon.state, revealed: !!revealed, ripping: !!ripAnim, wrapping: !!wrapAnim, held: [...held.values()], face: !!face, stickerOnPaper: !!stickers.onPaper, stickersPlaced: stickers.placed.map((p) => p.spot), puffyOpen: puffy.open, puffyPlaced: puffy.placed.map((p) => (p.local ? 'face' : 'screen')), puffyLeft: puffy.slots.filter((x) => !x.peeled).length, booth: booth.count, strip: !!booth.strip }; },
+  get state() { return { state, W, H, frame, paper: spec().id, paperLeft: paperCover.left(), tissueLeft: tissueCover.left(), bubbleSheet: bubbles.sheet.left(), popped: bubbles.poppedShare(), bubblesDone: bubbles.done, sliding: bubbles.sliding, ribbon: ribbon.state, revealed: !!revealed, ripping: !!ripAnim, wrapping: !!wrapAnim, held: [...held.values()], face: !!face, stickerOnPaper: !!stickers.onPaper, puffyOpen: puffy.open, puffyPlaced: puffy.placed.map((p) => (p.local ? 'face' : 'screen')), puffyLeft: puffy.slots.filter((x) => !x.peeled).length, booth: booth.count, strip: !!booth.strip }; },
+  filters, snow, pretend, christmas, wish,
   stickers, puffy, setPuffy, booth, showStrip, get bubbles() { return bubbles; },
   engine, fx, ribbon, dbg, runScript, startWrap, startRip, tada: () => tada(performance.now()), takeShot, openCard, setFrame,
   get paperCover() { return paperCover; }, get tissueCover() { return tissueCover; }, get lastOut() { return lastOut; },

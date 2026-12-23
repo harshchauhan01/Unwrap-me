@@ -8,7 +8,7 @@ import { q } from '../../_lib/db.js';
 import { logActivity } from '../../_lib/data.js';
 
 const pub = (m) => ({
-  id: Number(m.id), userId: m.user_id, username: m.username, text: m.text, stars: m.stars == null ? null : Number(m.stars),
+  id: Number(m.id), userId: m.user_id, username: m.username, kind: m.kind, text: m.text, stars: m.stars == null ? null : Number(m.stars),
   createdAt: m.created_at, readAt: m.read_at,
 });
 

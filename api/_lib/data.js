@@ -26,6 +26,16 @@ export function cleanPages(v) {
   return pages;
 }
 
+// the optional christmas extras: everyone has them, unless the admin turns one off for them
+export const EXTRAS = ['filters', 'snow', 'wish', 'frames'];
+export const extrasOf = (u) => Object.fromEntries(EXTRAS.map((k) => [k, u?.extras?.[k] !== false]));
+/** The switches the admin changed, e.g. { snow: true }: only known ones, only on or off. */
+export function cleanExtras(v) {
+  const ok = v && typeof v === 'object' && !Array.isArray(v) && Object.entries(v).every(([k, on]) => EXTRAS.includes(k) && typeof on === 'boolean');
+  if (!ok) throw new HttpError(400, 'bad extras');
+  return v;
+}
+
 export function checkUsername(raw) {
   const u = normName(raw);
   if (!/^[a-z0-9._-]{3,32}$/.test(u)) throw new HttpError(400, 'username: 3–32 letters, numbers, dots, dashes or underscores');
@@ -72,7 +82,7 @@ export function publicUser(u) {
   return {
     id: u.id, username: u.username, note: { to: u.note_to, text: u.note_text, from: u.note_from },
     createdAt: u.created_at, lastSeenAt: u.last_seen_at, lastActivity: u.last_activity ?? null, activityCount: Number(u.activity_count ?? 0), linkCount: Number(u.link_count ?? 0),
-    opensAt: u.opens_at ?? null, nickname: u.nickname || '', pages: u.pages || [],
+    opensAt: u.opens_at ?? null, nickname: u.nickname || '', pages: u.pages || [], extras: extrasOf(u),
     saveMedia: !!u.save_media, mediaCount: Number(u.media_count ?? 0), mediaBytes: Number(u.media_bytes ?? 0),
   };
 }

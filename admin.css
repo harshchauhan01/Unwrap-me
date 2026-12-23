@@ -180,7 +180,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .feed li:last-child { border-bottom: 0; }
 .feed .dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f0ece8; color: var(--muted); flex: none; font-size: 14px; }
 .feed .dot.user { background: var(--accent-soft); color: var(--accent); }
-.feed .what { flex: 1; min-width: 0; }
+.feed .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .feed .what b { font-weight: 600; }
 .feed time { color: var(--faint); font-size: 12.5px; white-space: nowrap; }
 .load-more { display: flex; justify-content: center; padding: 14px; border-top: 1px solid var(--border); }
@@ -322,3 +322,4 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .page-head { display: flex; align-items: center; gap: 4px; }
 .page-head .hint { margin-left: auto; margin-right: 6px; }
 .adm-icon:disabled { opacity: .3; pointer-events: none; }
+.wish-tag { padding: 1px 8px; border-radius: 999px; background: #ece9f8; color: #4a3f86; font-size: 12px; font-weight: 600; }

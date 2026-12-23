@@ -46,11 +46,11 @@ export function upload(kind, blob, extra = {}) {
 }
 
 /** Sends a message back to whoever made this. Throws with a friendly message if it can't. */
-export async function sendMessage(text, stars) {
+export async function sendMessage(text, stars, kind) {
   const r = await fetch('/api/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ text, stars }),
+    body: JSON.stringify({ text, stars, kind }),
   }).catch(() => null);
   if (!r) throw new Error('no internet? try again in a moment');
   const data = await r.json().catch(() => ({}));

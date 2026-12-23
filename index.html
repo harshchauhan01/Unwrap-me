@@ -27,6 +27,8 @@
   <link rel="stylesheet" href="/lock.css">
   <link rel="stylesheet" href="/pages.css">
   <link rel="stylesheet" href="/timer.css">
+  <link rel="stylesheet" href="/coach.css">
+  <link rel="stylesheet" href="/christmas.css">
 </head>
 <body data-state="start" data-frame="wide">
   <canvas id="stage"></canvas>
@@ -48,14 +50,15 @@
     <div id="recBadge" class="rec"><i></i>rec <span id="recTime">0:00</span></div>
     <div id="toast"></div>
     <button id="exploreBtn" class="b" data-tape="candy" hidden><span class="word"></span></button>
-    <aside id="hint" class="note"><p id="hintText"></p></aside>
+    <aside id="hint" class="note"><div id="coach" class="coach" hidden></div><p id="hintText"></p></aside>
     <div class="bottombar">
       <div class="dock">
-        <button id="recBtn" class="b" data-tape="candy"><span class="word">record</span></button>
-        <button id="photoBtn" class="b" data-tape="dots" title="take a photo (P)"><span class="word">photo</span></button>
+        <button id="recBtn" class="b" data-tape="candy" hidden><span class="word">record</span></button>
+        <button id="photoBtn" class="b" data-tape="dots" title="take a photo (P)" hidden><span class="word">photo</span></button>
         <button id="cardBtn" class="b" data-tape="candy" title="your photo card and strip" hidden><span class="word">my card ♡</span></button>
         <button id="wrapBtn" class="b" data-tape="gingham"><span class="word">wrap me up</span></button>
-        <button id="stickersBtn" class="b" data-tape="candy"><span class="word">stickers</span></button>
+        <button id="stickersBtn" class="b" data-tape="candy" hidden><span class="word">stickers</span></button>
+        <button id="christmasBtn" class="b" data-tape="gingham" title="christmas filters, snow and a wish (C)" aria-expanded="false" hidden><span class="word">christmas</span></button>
         <button id="frameBtn" class="b" data-tape="dots"><span class="word">9:16</span></button>
         <button id="musicBtn" class="b" data-tape="gingham"><span class="word">music off</span></button>
         <button id="rateBtn" class="b" data-tape="dots" title="rate your unwrapping" hidden><span class="word">rate it ★</span></button>
@@ -84,6 +87,7 @@
   <section id="cardView" class="overlay" hidden>
     <div class="paper-card">
       <canvas id="cardCanvas"></canvas>
+      <div id="frames" class="frames" role="group" aria-label="card frame" hidden></div>
       <div class="fields">
         <label>to: <input id="toField" maxlength="22" placeholder="someone" autocomplete="off"></label>
         <label>from: <input id="fromField" maxlength="22" placeholder="me" autocomplete="off"></label>

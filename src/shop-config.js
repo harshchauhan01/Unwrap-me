@@ -12,11 +12,12 @@ export const SHOP = {
   ],
   // then the message (written per person in the admin panel; this one is used if it's empty)
   message: { text: 'okay, you asked for it!\n\neverything in here was picked with you in mind. take whatever makes you smile.', ask: 'do you want to proceed?', yes: 'proceed ♡', no: 'maybe later' },
-  shop: { title: 'pick what you like', sub: 'all of this was chosen for you ♡' },
-  cart: { title: 'your cart', empty: 'nothing in here yet' },
-  suggest: { ask: 'want something else? suggest it ♡', hint: 'anything you’d love that isn’t here…', bill: 'and you wished for' },
-  address: { title: 'where to?', sub: 'only whoever made you this will see your address' },
-  bill: { title: 'your bill', /* "paid by" is set in the admin panel, Shop items */ done: 'done ♡' },
+  // from here on it's christmas: the items, the cart, the address and the bill (see "christmas" in shop.css)
+  shop: { title: 'pick your christmas present', sub: 'from your secret santa 🎅' },
+  cart: { title: 'your christmas cart', sub: 'presents from your secret santa 🎅', empty: 'nothing in santa’s sack yet' },
+  suggest: { ask: 'not in santa’s sack? write it here ♡', hint: 'dear santa, i’d love…', bill: 'and you asked santa for' },
+  address: { title: 'where should santa bring it?', sub: 'only whoever made you this will see your address' },
+  bill: { title: 'your christmas bill', from: 'from: your secret santa 🎅', /* "paid by" is set in the admin panel, Shop items */ done: 'merry christmas ♡' },
 };
 
 const fmt = new Intl.NumberFormat(SHOP.locale, { style: 'currency', currency: SHOP.currency, minimumFractionDigits: 0, maximumFractionDigits: 2 });

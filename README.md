@@ -11,7 +11,7 @@ and **see the gift ♡** sit at the end of the bottom buttons; they hide while w
 
 Once the present has been opened, **want to explore more? ♡** appears in the top right corner (only for people the
 admin turned the shop on for, and picked items for): are you sure? (three times) → your message and "do you
-want to proceed?" → their items → cart → address → a bill, *paid by: the cuteness ♡* (your words).
+want to proceed?" → *pick your christmas present from your secret santa* → cart → address → a christmas bill, *paid by: the cuteness ♡* (your words).
 Nothing is charged. The other words and the currency are in `src/shop-config.js`.
 
 ## Who can use it
@@ -53,6 +53,11 @@ The admin panel (`/admin`) has a sidebar with these pages:
   are deleted with the order or the person.
 - **Personal note** (a person's Note tab): a second, private message in up to 20 short pages. A "personal note ♡"
   button in their note asks if they're sure, then opens a little notebook to flip through. No pages, no button.
+- **Christmas extras** (a person's **Details** tab): four switches per person, all on by default: face filters
+  (nod to swap), falling snow, make a wish, and christmas frames for the photo card. The first three are in a
+  **christmas** button from the ta-da on; nothing starts until they pick it. Wishes ("tell the stars" or
+  "tell only santa") arrive under **Messages** and show in **Activity**; "never mind" sends nothing.
+  As admin you have them all when you try the app.
 - **Default note**: the note for anyone without their own, with a live preview.
 - **Activity**: everything people did, filterable by person and kind.
 
@@ -90,7 +95,10 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 |---|---|
 | `index.html`, `styles.css`, `src/app.js` … | the app (static files) |
 | `src/gift.js`, `gift.css`, `src/gift-config.js` | the rating → present → bouquet → note ending, and its words |
+| `src/coach.js`, `coach.css` | the little helper that acts out a gesture when you're stuck |
 | `src/timer.js`, `timer.css` | "right now, or with a timer?" for photos and videos (1 to 60 seconds) |
+| `src/christmas.js`, `christmas.css` | the christmas panel, and the styles for the four extras |
+| `src/filters.js`, `src/snow.js`, `src/wish.js`, `src/frames.js` | face filters, snow, make a wish, the card frames |
 | `src/pages.js`, `pages.css` | the personal note: the envelope and the flipping pages |
 | `src/lock.js`, `lock.css` | the countdown before someone's day |
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |

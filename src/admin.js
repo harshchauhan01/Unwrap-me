@@ -99,6 +99,13 @@ function toast(msg, type = 'ok') {
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, 2600);
 }
 
+// the christmas extras: everyone has them, and you can turn each one off per person
+const EXTRAS = [
+  ['filters', 'Face filters', 'A santa hat, a full santa beard, reindeer antlers or elf ears that follow their face. They nod to swap.'],
+  ['snow', 'Falling snow', 'Snow they can turn on. It settles on them, and they can shake it off or blow it away.'],
+  ['wish', 'Make a wish', 'They close their eyes for 3 seconds, then write a wish for santa. You read it under Messages and in Activity.'],
+  ['frames', 'Christmas card frames', 'Festive borders they can pick for their photo card.'],
+];
 const ACT = {
   login: ['🔑', 'logged in'],
   peek_early: ['👀', 'tried to peek before the day'],
@@ -116,6 +123,10 @@ const ACT = {
   note_read: ['💌', 'read their note'],
   message_open: ['✏️', 'started writing a message'],
   message_sent: ['💬', 'left you a message'],
+  wish_made: ['🌠', 'made a wish'],
+  filter_on: ['🎅', 'tried on a christmas filter'],
+  snow_on: ['❄️', 'made it snow'],
+  frame_pick: ['🖼️', 'picked a christmas frame'],
   shop_open: ['🛍️', 'explored more'],
   shop_order: ['🧾', 'checked out'],
   admin_add_item: ['🛍️', 'added a shop item for'],
@@ -135,6 +146,8 @@ const ACT = {
   admin_create_user: ['➕', 'added'],
   admin_update_user: ['✏️', 'edited'],
   admin_pages: ['📖', 'changed the personal note of'],
+  admin_extra_on: ['🎄', 'turned on a christmas extra for'],
+  admin_extra_off: ['⚪', 'turned off a christmas extra for'],
   admin_lock: ['🔒', 'set the opening day for'],
   admin_unlock: ['🔓', 'removed the opening day for'],
   admin_delete_user: ['🗑️', 'removed'],
@@ -154,7 +167,7 @@ const inGroup = (a, g) => !g
   || (g === 'app' && ['peek_early', 'camera_on', 'tada', 'record', 'save_card', 'save_strip'].includes(a.type))
   || (g === 'memories' && a.type.startsWith('saved_'))
   || (g === 'shop' && a.type.startsWith('shop_'))
-  || (g === 'messages' && a.type.startsWith('message_'))
+  || (g === 'messages' && (a.type.startsWith('message_') || a.type === 'wish_made'))
   || (g === 'admin' && a.role === 'admin');
 function describe(a) {
   const [icon, text] = ACT[a.type] || ['•', a.type.replace(/_/g, ' ')];
@@ -165,9 +178,12 @@ function describe(a) {
   if (a.type === 'rating' && d.stars) more = ` <span class="stars">${'★'.repeat(d.stars)}${'☆'.repeat(5 - d.stars)}</span>`;
   if (a.role === 'admin' && d.username) more = ` <b>${esc(d.username)}</b>`;
   if (a.type === 'shop_order') more = ` <span class="faint">${esc(d.count)} item${d.count === 1 ? '' : 's'}, ${esc(money(d.total))}${d.suggested ? ', with a suggestion' : ''}</span>`;
+  if (a.type === 'wish_made' && d.text) more = `: “${esc(d.text)}”`;
   if (a.type === 'admin_paid_by') more = ` “${esc(d.text)}”`;
   if (a.type.endsWith('_item') && d.name) more += ` (${esc(d.name)})`;
   if (a.type === 'admin_update_user') more += [d.password && ' (new secret word)', d.note && ' (note)'].filter(Boolean).join('');
+  if (['filter_on', 'frame_pick'].includes(a.type) && d.name) more = ` <span class="faint">(${esc(d.name)})</span>`;
+  if (a.type.startsWith('admin_extra_') && d.extra) more += ` (${esc(EXTRAS.find((x) => x[0] === d.extra)?.[1] ?? d.extra)})`;
   if (a.type === 'admin_lock' && d.opensAt) more += ` (${esc(fmtTime(d.opensAt))})`;
   if (a.type === 'admin_delete_media' && d.count) more += ` (${d.count})`;
   if (a.type.startsWith('saved_') && d.size) more = ` <span class="faint">${fmtBytes(d.size)}</span>`;
@@ -556,6 +572,11 @@ async function openPerson(id, tab = 'account', extra = {}) {
         <p class="form-error" role="alert"></p>
         <div class="form-foot"><button class="btn btn-primary" type="submit">Save</button></div>
       </form>
+      <div class="form form-section" style="margin-top:26px">
+        <h3>Christmas extras</h3>
+        <p class="muted" style="margin:0">Extra things to play with after the ta-da. All on by default; turn off any you don’t want ${esc(u.username)} to have. Nothing starts by itself: they pick what to use.</p>
+        ${EXTRAS.map(([k, t, more]) => `<label class="switch"><input type="checkbox" data-extra="${k}" data-extra-for="${u.id}" ${u.extras?.[k] ? 'checked' : ''}><span class="track" aria-hidden="true"></span><span><b>${t}</b><small>${more}</small></span></label>`).join('')}
+      </div>
       <div class="form-section" style="margin-top:26px">
         <h3>Danger zone</h3>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="muted">Remove ${esc(u.username)}, turn off their gift links and delete their saved photos, voice clips, messages, shop items and orders. Their activity stays.</span><button class="btn btn-danger btn-sm" type="button" data-delete-person="${u.id}">${I.trash}Delete</button></div>
@@ -791,7 +812,7 @@ function messageItem(m, showWho = true) {
   return `<div class="msg${m.readAt ? '' : ' unread'}" data-msg="${m.id}">
     ${showWho ? avatar(m.username) : ''}
     <div class="body">
-      <div class="head">${showWho ? `<b>${esc(m.username)}</b>` : ''}${stars}<time datetime="${esc(m.createdAt)}" title="${esc(fmtTime(m.createdAt))}">${esc(ago(m.createdAt))}</time>${m.readAt ? '' : '<span class="new">New</span>'}</div>
+      <div class="head">${showWho ? `<b>${esc(m.username)}</b>` : ''}${m.kind === 'wish' ? '<span class="wish-tag">🌠 Wish</span>' : ''}${stars}<time datetime="${esc(m.createdAt)}" title="${esc(fmtTime(m.createdAt))}">${esc(ago(m.createdAt))}</time>${m.readAt ? '' : '<span class="new">New</span>'}</div>
       <p class="text">${esc(m.text)}</p>
     </div>
     <div class="acts">
@@ -1123,6 +1144,20 @@ async function refreshMediaViews() {
   if (current === 'media' || current === 'people') refreshCurrent();
 }
 
+// turning a christmas extra on or off for someone
+document.addEventListener('change', async (e) => {
+  const t = e.target.closest('[data-extra]');
+  if (!t) return;
+  const [key, name] = EXTRAS.find((x) => x[0] === t.dataset.extra), id = Number(t.dataset.extraFor);
+  t.disabled = true;
+  try {
+    const { user } = await api('/api/admin/users', { method: 'PATCH', body: { id, extras: { [key]: t.checked } } });
+    const u = data.users.find((x) => x.id === id);
+    if (u) u.extras = user.extras;
+    toast(`${name}: ${t.checked ? 'on' : 'off'} for ${user.username}`);
+  } catch (err) { t.checked = !t.checked; toast(err.message, 'error'); }
+  t.disabled = false;
+});
 // turning saving on or off for someone
 document.addEventListener('change', async (e) => {
   const t = e.target.closest('[data-save-toggle]');
