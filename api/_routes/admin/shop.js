@@ -36,9 +36,12 @@ export const GET = route(async (request) => {
   await requireSession(request, 'admin');
   const userId = Number(new URL(request.url).searchParams.get('userId'));
   if (!Number.isInteger(userId) || userId < 1) throw new HttpError(400, 'whose items?');
-  const [u] = await q('SELECT shop_message, shop_on FROM users WHERE id = $1', [userId]);
+  const [[u], paidBy, items] = await Promise.all([
+    q('SELECT shop_message, shop_on FROM users WHERE id = $1', [userId]), getPaidBy(),
+    q(`SELECT ${ITEM_COLS} FROM shop_items WHERE user_id = $1 ORDER BY id`, [userId]),
+  ]);
   if (!u) throw new HttpError(404, 'no such person');
-  return json({ on: !!u.shop_on, message: u.shop_message, paidBy: await getPaidBy(), items: (await q(`SELECT ${ITEM_COLS} FROM shop_items WHERE user_id = $1 ORDER BY id`, [userId])).map(publicItem) });
+  return json({ on: !!u.shop_on, message: u.shop_message, paidBy, items: items.map(publicItem) });
 });
 
 export const POST = route(async (request) => {

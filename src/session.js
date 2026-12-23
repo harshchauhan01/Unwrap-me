@@ -1,9 +1,15 @@
 // Who's using the app. Logged-out visitors go to /login. Also records activity for the admin panel.
 // Imported first by app.js, so it runs before anything else.
 
-export const me = fetch('/api/me', { credentials: 'same-origin' })
-  .then((r) => (r.ok ? r.json() : null))
-  .catch(() => null);
+export const me = (async () => {
+  for (const wait of [500, 1500, 0]) { // (a hiccup isn't a logout: ask again before sending them to the login page)
+    const r = await fetch('/api/me', { credentials: 'same-origin' }).catch(() => null);
+    if (r?.ok) return r.json();
+    if (r?.status === 401) return null;
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+  }
+  return null;
+})().catch(() => null);
 
 let saving = false; // the admin turned on saving photos and voice clips for this person
 

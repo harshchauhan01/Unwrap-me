@@ -33,16 +33,30 @@ const I = {
 
 // ---- talking to the server ---------------------------------------------------------------------
 async function api(path, { method = 'GET', body } = {}) {
-  const r = await fetch(path, {
-    method, credentials: 'same-origin',
-    headers: body ? { 'content-type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  // a dropped connection: loading something is tried again, a change isn't (it may have gone through)
+  let r;
+  for (let n = 0; !r; n++) {
+    try {
+      r = await fetch(path, {
+        method, credentials: 'same-origin',
+        headers: body ? { 'content-type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      if (method !== 'GET' || n >= 2) throw new Error('Can’t reach the server. Check your internet and try again.');
+      await new Promise((done) => setTimeout(done, n ? 1500 : 500));
+    }
+  }
+  if (method !== 'GET' && /\/(users|links|media)$/.test(path)) data.stale = true;
   if (r.status === 401) { location.replace('/login'); throw new Error('Please log in again'); }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(cap(data.error) || `Something went wrong (${r.status})`);
-  return data;
+  const answer = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(cap(answer.error) || `Something went wrong (${r.status})`);
+  return answer;
 }
+
+/** For buttons and menus: shows what went wrong instead of doing nothing. */
+const safely = (f) => (...a) => Promise.resolve(f(...a)).catch((err) => toast(err.message, 'error'));
+const failed = (err, retry) => empty(I.alert, 'Couldn’t load this', err.message, `<button class="btn btn-secondary" type="button" ${retry}>Try again</button>`);
 
 // ---- helpers ---------------------------------------------------------------------------------------
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -252,21 +266,25 @@ $('#menuBtn').addEventListener('click', () => {
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
 
 // ---- data -------------------------------------------------------------------------------------------
-const data = { users: [], links: [] };
+const data = { users: null, links: [], stale: false }; // stale: someone was changed since users was loaded
 async function loadUsers() {
+  data.stale = false;
   data.users = (await api('/api/admin/users')).users;
   $('#navPeople').textContent = data.users.length || '';
   return data.users;
 }
-async function loadMediaTotals() {
-  const { totals } = await api('/api/admin/media?limit=1');
-  $('#navMedia').textContent = totals.count || '';
-  return totals;
-}
+/** For menus with everyone's name: the list from before is fine, until someone's changed. */
+const knownUsers = async () => (data.users && !data.stale ? data.users : loadUsers());
 async function loadLinks() {
   data.links = (await api('/api/admin/links')).links;
   $('#navLinks').textContent = data.links.filter((l) => l.active).length || '';
   return data.links;
+}
+/** The numbers in the sidebar, all with one request. */
+async function loadStats() {
+  const st = await api('/api/admin/stats');
+  for (const [id, n] of [['navPeople', st.people], ['navLinks', st.activeLinks], ['navMedia', st.mediaCount], ['navMessages', st.unreadMessages], ['navOrders', st.unreadOrders]]) $(`#${id}`).textContent = n || '';
+  return st;
 }
 
 // ---- pages ------------------------------------------------------------------------------------------
@@ -275,7 +293,7 @@ const views = {
   async overview(root) {
     header('Overview', 'How your presents are doing', `<button class="btn btn-primary" data-add-person>${I.plus}Add person</button>`);
     root.innerHTML = `<div class="stack"><div class="stats">${'<div class="card stat"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;height:26px;margin-top:14px"></div></div>'.repeat(4)}</div></div>`;
-    const [stats, users, { activity }] = await Promise.all([api('/api/admin/stats'), loadUsers(), api('/api/admin/activity?limit=8'), loadLinks()]);
+    const [stats, users, { activity }] = await Promise.all([loadStats(), loadUsers(), api('/api/admin/activity?limit=8')]);
     const stat = (icon, label, value, foot) => `<div class="card stat"><div class="stat-label"><i>${icon}</i>${label}</div><div class="stat-value">${value}</div><div class="stat-foot">${foot}</div></div>`;
     root.innerHTML = `
       <div class="stack">
@@ -397,7 +415,8 @@ const views = {
   // ACTIVITY -----------------------------------------------------------------------------------------
   async activity(root) {
     header('Activity', 'Everything people did, newest first', `<button class="btn btn-secondary" id="actRefresh">${I.refresh}Refresh</button>`);
-    await loadUsers();
+    root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
+    await knownUsers();
     let limit = 100;
     root.innerHTML = `
       <div class="card">
@@ -411,16 +430,17 @@ const views = {
     const draw = async () => {
       const who = $('#actWho').value, group = $('#actType').value;
       const { activity } = await api(`/api/admin/activity?limit=${limit}${who ? `&username=${encodeURIComponent(who)}` : ''}`);
+      if (who !== $('#actWho').value || group !== $('#actType').value) return; // (they picked something else meanwhile)
       const list = activity.filter((a) => inGroup(a, group));
       $('#actCount').textContent = `${list.length} event${list.length === 1 ? '' : 's'}`;
       $('#actList').innerHTML = list.length
         ? `<ul class="feed">${list.map(feedItem).join('')}</ul>${activity.length >= limit && limit < 500 ? '<div class="load-more"><button class="btn btn-secondary btn-sm" id="actMore">Load more</button></div>' : ''}`
         : empty(I.pulse, 'Nothing here yet', 'Try another person or kind of activity.');
-      $('#actMore')?.addEventListener('click', () => { limit = Math.min(500, limit + 150); draw(); });
+      $('#actMore')?.addEventListener('click', () => { limit = Math.min(500, limit + 150); safely(draw)(); });
     };
-    $('#actWho').addEventListener('change', draw);
-    $('#actType').addEventListener('change', draw);
-    $('#actRefresh').addEventListener('click', () => draw().then(() => toast('Up to date')));
+    $('#actWho').addEventListener('change', safely(draw));
+    $('#actType').addEventListener('change', safely(draw));
+    $('#actRefresh')?.addEventListener('click', safely(() => draw().then(() => toast('Up to date'))));
     await draw();
   },
 };
@@ -547,7 +567,7 @@ function addPerson() {
 }
 
 async function openPerson(id, tab = 'account', extra = {}) {
-  if (!data.users.find((u) => u.id === id)) await loadUsers();
+  if (data.stale || !data.users?.find((u) => u.id === id)) await loadUsers();
   const u = data.users.find((x) => x.id === id);
   if (!u) return toast('That person no longer exists', 'error');
   const body = openDrawer(u.username, `
@@ -624,11 +644,14 @@ async function openPerson(id, tab = 'account', extra = {}) {
   const showTab = (k) => {
     $$('[role=tab]', body).forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === k)));
     $$('.tab-panel', body).forEach((p) => { p.hidden = p.dataset.panel !== k; });
-    if (k === 'links') drawPersonLinks(u, extra.link?.id);
-    if (k === 'activity') drawPersonActivity(u);
-    if (k === 'media') drawPersonMedia(u);
-    if (k === 'messages') drawPersonMessages(u);
-    if (k === 'shop') drawPersonShop(u).catch((err) => { const h = $('#personShop'); if (h) h.textContent = err.message; });
+    const [draw, id] = {
+      links: [() => drawPersonLinks(u, extra.link?.id), 'personLinks'], activity: [() => drawPersonActivity(u), 'personActivity'],
+      media: [() => drawPersonMedia(u), 'personMedia'], messages: [() => drawPersonMessages(u), 'personMessages'], shop: [() => drawPersonShop(u), 'personShop'],
+    }[k] ?? [];
+    if (!draw) return;
+    const host = $(`#${id}`, body);
+    if (!host.innerHTML) host.innerHTML = '<div class="skeleton"></div>';
+    draw().catch((err) => { host.innerHTML = failed(err, 'data-tab-retry'); $('[data-tab-retry]', host).onclick = () => showTab(k); });
   };
   $$('[role=tab]', body).forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   showTab(tab);
@@ -742,7 +765,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
       toast('Gift link created');
       await drawPersonLinks(u, link.id);
       loadLinks();
-      loadUsers().then(refreshCurrent);
+      refreshCurrent();
     } catch (err) {
       $('.form-error', f).textContent = err.message;
     }
@@ -775,7 +798,7 @@ async function drawPersonActivity(u) {
 }
 
 function newLink() {
-  if (!data.users.length) return addPerson();
+  if (!data.users?.length) return addPerson();
   const body = openDrawer('Create gift link', `
     <form class="form" id="newLinkForm">
       <div class="field"><label for="nlUser">Person</label><select id="nlUser" name="user">${data.users.map((u) => `<option value="${u.id}">${esc(u.username)}</option>`).join('')}</select></div>
@@ -802,11 +825,6 @@ function newLink() {
 
 // ---- messages people left -----------------------------------------------------------------------------
 function setUnread(n) { $('#navMessages').textContent = n || ''; }
-async function loadUnread() {
-  const { unread } = await api('/api/admin/messages?limit=1');
-  setUnread(unread);
-  return unread;
-}
 function messageItem(m, showWho = true) {
   const stars = m.stars ? ` <span class="stars" title="${m.stars} out of 5">${'★'.repeat(m.stars)}${'☆'.repeat(5 - m.stars)}</span>` : '';
   return `<div class="msg${m.readAt ? '' : ' unread'}" data-msg="${m.id}">
@@ -831,7 +849,7 @@ function markShownRead(list) {
 views.messages = async function messagesView(root) {
   header('Messages', 'What people wrote back after opening their present');
   root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
-  await loadUsers();
+  await knownUsers();
   root.innerHTML = `
     <div class="card">
       <div class="toolbar">
@@ -843,6 +861,7 @@ views.messages = async function messagesView(root) {
   const draw = async () => {
     const who = $('#msgWho').value;
     const { messages, unread } = await api(`/api/admin/messages?limit=300${who ? `&userId=${who}` : ''}`);
+    if (who !== $('#msgWho').value) return;
     setUnread(unread);
     $('#msgCount').textContent = `${messages.length} message${messages.length === 1 ? '' : 's'}${unread ? ` · ${unread} new` : ''}`;
     $('#msgList').innerHTML = messages.length
@@ -850,7 +869,7 @@ views.messages = async function messagesView(root) {
       : empty(I.mail, 'No messages yet', 'After someone opens their present, they can leave you a message. It shows up here.');
     markShownRead(messages);
   };
-  $('#msgWho').addEventListener('change', draw);
+  $('#msgWho').addEventListener('change', safely(draw));
   await draw();
 };
 
@@ -865,10 +884,6 @@ async function drawPersonMessages(u) {
 }
 
 // ---- the shop: each person's items, and what they checked out with ------------------------------------
-async function loadNewOrders() {
-  const { unread } = await api('/api/admin/orders?limit=1');
-  $('#navOrders').textContent = unread || '';
-}
 const addressText = (a) => [a.name, a.line, [a.city, a.pin].filter(Boolean).join(' '), a.phone].filter(Boolean).join('\n');
 function orderItem(o, showWho = true) {
   return `<div class="msg${o.readAt ? '' : ' unread'}">
@@ -897,7 +912,6 @@ function markOrdersSeen(list) {
 views.orders = async function ordersView(root) {
   header('Orders', 'What people checked out with, and where to send it');
   root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
-  await loadUsers();
   const { orders } = await api('/api/admin/orders?limit=300');
   root.innerHTML = `<div class="card">${orders.length
     ? `<div class="msg-list">${orders.map((o) => orderItem(o)).join('')}</div>`
@@ -919,7 +933,7 @@ async function smallPicture(file) {
 
 async function drawPersonShop(u, editing = null, host = $('#personShop')) {
   if (!host) return;
-  const [{ on, items, message }, { orders }] = await Promise.all([api(`/api/admin/shop?userId=${u.id}`), api(`/api/admin/orders?userId=${u.id}`)]);
+  const [{ on, items, message, paidBy }, { orders }] = await Promise.all([api(`/api/admin/shop?userId=${u.id}`), api(`/api/admin/orders?userId=${u.id}`)]);
   if (!host.isConnected) return;
   const it = items.find((i) => i.id === editing);
   const status = (isOn) => (!isOn ? `Off: ${u.username} can’t see any of this.` : items.length ? `On: ${u.username} sees it after opening their present.` : 'On, but it stays hidden until you add an item.');
@@ -949,6 +963,8 @@ async function drawPersonShop(u, editing = null, host = $('#personShop')) {
         <button class="adm-icon danger" type="button" data-item-delete="${i.id}" title="Remove" aria-label="Remove ${esc(i.name)}">${I.trash}</button></div>`).join('')}</div>` : empty(I.bag, 'No items yet', `Add the first thing ${u.username} can pick.`)}
     ${orders.length ? `<h3 class="shop-h">Orders</h3><div class="card msg-list">${orders.map((o) => orderItem(o, false)).join('')}</div>` : ''}`;
   markOrdersSeen(orders);
+  const paid = $('#paidBy'); // (on the Shop items page)
+  if (paid && !paid.dataset.ready) { paid.dataset.ready = '1'; paid.value = paidBy; }
   $('[name=shopOn]', host).onchange = async (e) => {
     const box = e.target;
     box.disabled = true;
@@ -1010,7 +1026,7 @@ let shopFor = null;
 views.shop = async function shopView(root) {
   header('Shop items', 'What each person can put in their cart, after “want to explore more?”');
   root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
-  await loadUsers();
+  await knownUsers();
   if (!data.users.length) {
     root.innerHTML = `<div class="card">${empty(I.bag, 'Add a person first', 'Items are picked for one person at a time.', `<button class="btn btn-primary" type="button" data-add-person>${I.plus}Add person</button>`)}</div>`;
     return;
@@ -1026,7 +1042,6 @@ views.shop = async function shopView(root) {
     </form>
   </div>`;
   const pf = $('#paidForm');
-  pf.elements.paidBy.value = (await api(`/api/admin/shop?userId=${shopFor}`)).paidBy;
   pf.onsubmit = async (e) => {
     e.preventDefault();
     $('.form-error', pf).textContent = '';
@@ -1040,7 +1055,7 @@ views.shop = async function shopView(root) {
     // a fresh box each time, so a slow answer for the last person can't land in this one
     const box = document.createElement('div');
     $('#shopPage').replaceChildren(box);
-    try { await drawPersonShop(data.users.find((u) => u.id === shopFor), null, box); } catch (err) { box.textContent = err.message; }
+    try { await drawPersonShop(data.users.find((u) => u.id === shopFor), null, box); } catch (err) { box.innerHTML = failed(err, 'data-shop-retry'); $('[data-shop-retry]', box).onclick = draw; }
   };
   $('#shopWho').addEventListener('change', draw);
   await draw();
@@ -1074,7 +1089,7 @@ function mediaCard(m, showWho = true) {
 views.media = async function media(root) {
   header('Memories', 'Photos and voice clips saved for people you turned saving on for');
   root.innerHTML = '<div class="card"><div class="card-body"><div class="skeleton"></div></div></div>';
-  await loadUsers();
+  await knownUsers();
   const savers = data.users.filter((u) => u.saveMedia);
   root.innerHTML = `
     <div class="stack">
@@ -1091,6 +1106,7 @@ views.media = async function media(root) {
   const draw = async () => {
     const who = $('#mWho').value, kind = $('#mKind').value;
     const { media: list, totals } = await api(`/api/admin/media?limit=300${who ? `&userId=${who}` : ''}${kind ? `&kind=${kind}` : ''}`);
+    if (who !== $('#mWho').value || kind !== $('#mKind').value) return;
     $('#navMedia').textContent = totals.count || '';
     const pct = Math.min(100, (totals.bytes / totals.limit) * 100);
     $('#mediaUsage').innerHTML = `<div class="card-body" style="display:grid;gap:10px">
@@ -1104,8 +1120,8 @@ views.media = async function media(root) {
         savers.length ? 'Photos and voice clips appear here once they use the app.' : 'Open someone in People and turn on “Save their photos and voice clips” in the Photos tab.',
         savers.length ? '' : '<a class="btn btn-secondary" href="#/people">Go to People</a>');
   };
-  $('#mWho').addEventListener('change', draw);
-  $('#mKind').addEventListener('change', draw);
+  $('#mWho').addEventListener('change', safely(draw));
+  $('#mKind').addEventListener('change', safely(draw));
   await draw();
 };
 
@@ -1133,16 +1149,16 @@ function closePhoto() {
 }
 $('#lightbox').addEventListener('click', (e) => { if (e.target.id !== 'lbImg') closePhoto(); });
 
-async function refreshMediaViews() {
-  loadMediaTotals().catch(() => {});
+const refreshMediaViews = safely(async () => {
+  loadStats().catch(() => {});
   const open = !$('#drawer').hidden && $('#personMedia');
   if (open) {
     await loadUsers();
     const u = data.users.find((x) => x.username === $('#drawerTitle').textContent);
-    if (u) drawPersonMedia(u);
+    if (u) await drawPersonMedia(u);
   }
   if (current === 'media' || current === 'people') refreshCurrent();
-}
+});
 
 // turning a christmas extra on or off for someone
 document.addEventListener('change', async (e) => {
@@ -1244,7 +1260,7 @@ document.addEventListener('click', async (e) => {
       await api('/api/admin/messages', { method: 'DELETE', body: { id: Number(delMsg.dataset.deleteMessage) } });
       toast('Message deleted');
       delMsg.closest('.msg')?.remove();
-      loadUnread().catch(() => {});
+      loadStats().catch(() => {});
     } catch (err) { toast(err.message, 'error'); }
     return;
   }
@@ -1255,7 +1271,7 @@ document.addEventListener('click', async (e) => {
       await api('/api/admin/orders', { method: 'DELETE', body: { id: Number(delOrder.dataset.deleteOrder) } });
       toast('Order deleted');
       delOrder.closest('.msg')?.remove();
-      loadNewOrders().catch(() => {});
+      loadStats().catch(() => {});
     } catch (err) { toast(err.message, 'error'); }
     return;
   }
@@ -1282,7 +1298,7 @@ document.addEventListener('click', async (e) => {
         await loadLinks();
         const u = data.users.find((x) => x.username === $('#drawerTitle').textContent);
         if (u) drawPersonLinks(u, Number(lim.dataset.editLimit));
-        loadUsers().then(refreshCurrent);
+        refreshCurrent();
       } catch (err) { toast(err.message, 'error'); }
     };
     return;
@@ -1300,7 +1316,7 @@ document.addEventListener('click', async (e) => {
         const u = data.users.find((x) => x.username === $('#drawerTitle').textContent);
         if (u) drawPersonLinks(u);
       }
-      loadUsers().then(refreshCurrent);
+      refreshCurrent();
     } catch (err) { toast(err.message, 'error'); }
     return;
   }
@@ -1309,23 +1325,31 @@ document.addEventListener('click', async (e) => {
 });
 
 // ---- routing -----------------------------------------------------------------------------------------
-let current = null;
-async function route() {
+let current = null, runs = 0;
+// each time a page is shown it gets a fresh box: a slow answer for the page before can't land in (or break) this one
+async function show() {
+  const run = ++runs, root = document.createElement('div');
+  $('#view').replaceChildren(root);
+  try {
+    await views[current](root);
+  } catch (err) {
+    if (run !== runs) return; // they've moved on
+    console.error(err);
+    root.innerHTML = `<div class="card">${failed(err, 'data-retry')}</div>`;
+    $('[data-retry]', root).onclick = show;
+  }
+}
+function route() {
   const name = (location.hash.match(/^#\/(\w+)/) || [])[1];
-  const view = views[name] ? name : 'overview';
-  if (!views[name]) history.replaceState(null, '', '#/overview');
+  const view = Object.hasOwn(views, name) ? name : 'overview';
+  if (view !== name) history.replaceState(null, '', '#/overview');
   current = view;
   $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
   document.body.classList.remove('menu-open');
-  const root = $('#view');
-  try {
-    await views[view](root);
-  } catch (err) {
-    root.innerHTML = `<div class="card">${empty(I.alert, 'Couldn’t load this page', err.message, '<button class="btn btn-secondary" onclick="location.reload()">Try again</button>')}</div>`;
-  }
+  return show();
 }
 async function refreshCurrent() {
-  if (current) await views[current]($('#view')).catch(() => {});
+  if (current) await show();
 }
 addEventListener('hashchange', () => { closeDrawer(); route(); });
 
@@ -1335,17 +1359,22 @@ $('#logout').addEventListener('click', async () => {
 });
 
 (async () => {
-  const r = await fetch('/api/me', { credentials: 'same-origin' }).catch(() => null);
-  if (!r || !r.ok) return location.replace('/login');
-  const me = await r.json();
+  let me;
+  try {
+    me = await api('/api/me');
+  } catch (err) {
+    document.body.hidden = false;
+    $('#view').innerHTML = `<div class="card">${failed(err, 'onclick="location.reload()"')}</div>`;
+    return;
+  }
   if (me.role !== 'admin') return location.replace('/');
   $('#meName').textContent = me.username;
   $('.adm-me .adm-avatar').textContent = me.username[0] || 'A';
   document.body.hidden = false;
-  loadLinks().catch(() => {});
-  loadMediaTotals().catch(() => {});
-  const news = () => { loadUnread().catch(() => {}); loadNewOrders().catch(() => {}); };
-  news();
+  // the sidebar numbers: now, and every minute while someone's looking (asking all day would keep the database awake)
+  const news = () => { if (!document.hidden) loadStats().catch(() => {}); };
   setInterval(news, 60000);
+  document.addEventListener('visibilitychange', news);
+  if (!/^(#\/(overview)?)?$/.test(location.hash)) news(); // (the overview asks by itself)
   route();
 })();

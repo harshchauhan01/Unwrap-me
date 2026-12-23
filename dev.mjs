@@ -52,7 +52,7 @@ async function file(req, res, url) {
   } catch {
     return notFound(res);
   }
-  res.writeHead(200, { 'content-type': TYPES[extname(full)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+  res.writeHead(200, { 'content-type': TYPES[extname(full)] || 'application/octet-stream', 'cache-control': /^\/(models|vendor)\//.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache' }); // (as in vercel.json)
   res.end(await readFile(full));
 }
 

@@ -15,10 +15,10 @@ export const GET = route(async (request) => {
   const p = new URL(request.url).searchParams;
   const userId = Number(p.get('userId')) || null;
   const limit = Math.min(500, Math.max(1, Math.floor(Number(p.get('limit'))) || 200));
-  const rows = await q(
+  const [rows, n] = await Promise.all([q(
     `SELECT o.*, u.username FROM orders o JOIN users u ON u.id = o.user_id
-     ${userId ? 'WHERE o.user_id = $1' : ''} ORDER BY o.created_at DESC LIMIT ${limit}`, userId ? [userId] : []);
-  return json({ orders: rows.map(publicOrder), unread: await unread() });
+     ${userId ? 'WHERE o.user_id = $1' : ''} ORDER BY o.created_at DESC LIMIT ${limit}`, userId ? [userId] : []), unread()]);
+  return json({ orders: rows.map(publicOrder), unread: n });
 });
 
 export const PATCH = route(async (request) => {

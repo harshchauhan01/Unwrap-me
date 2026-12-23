@@ -263,6 +263,25 @@ function cameraTrouble(err) {
   return 'this browser can\'t open the camera: try Chrome on a laptop or phone';
 }
 
+// Hand and face tracking is a big download, so it starts while they read the first page and pick a name, not once
+// the camera's on. All of it is kept here and handed over, so nothing is downloaded twice (browsers don't always cache
+// files this big, and the hands and the face each load the engine).
+let coming = null;
+const tracking = () => (coming ||= (async () => {
+  const get = async (url, priority = 'auto') => {
+    const r = await fetch(url, { priority });
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  const files = await FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');
+  const face = get('/models/face_landmarker.task', 'low');
+  face.catch(() => {}); // (whoever uses it hears about it)
+  const [hand, engine] = await Promise.all([get('/models/hand_landmarker.task'), get(files.wasmBinaryPath)]);
+  files.wasmBinaryPath = URL.createObjectURL(new Blob([engine], { type: 'application/wasm' }));
+  return { files, hand, face };
+})().catch((err) => { coming = null; throw err; })); // (didn't work: start tries again)
+me.then((who) => { if (who && !(who.opensIn > 0) && !navigator.connection?.saveData) setTimeout(() => tracking().catch(() => {}), 800); });
+
 async function start() {
   if (!(await me) || locked) return; // (not their day yet: src/lock.js)
   $('#startBtn').disabled = true;
@@ -300,9 +319,9 @@ async function start() {
 
   $('#modelNote').textContent = 'loading hand tracking…';
   try {
-    const files = await FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');
+    const { files, hand, face: faceModel } = await tracking();
     const opts = (delegate) => ({
-      baseOptions: { modelAssetPath: '/models/hand_landmarker.task', delegate },
+      baseOptions: { modelAssetBuffer: hand, delegate },
       runningMode: 'VIDEO',
       numHands: 2,
       minHandDetectionConfidence: 0.55,
@@ -312,12 +331,12 @@ async function start() {
     landmarker = await HandLandmarker.createFromOptions(files, opts('GPU')).catch(() => HandLandmarker.createFromOptions(files, opts('CPU')));
     $('#modelNote').textContent = '';
     // your face: the bow goes on your head, and puckered lips blow the tissue away
-    FaceLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: '/models/face_landmarker.task', delegate: 'GPU' },
+    faceModel.then((model) => FaceLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetBuffer: model, delegate: 'GPU' },
       runningMode: 'VIDEO',
       numFaces: 1,
       outputFaceBlendshapes: true,
-    }).then((f) => (faceLm = f)).catch((err) => console.warn('face tracking unavailable', err));
+    })).then((f) => (faceLm = f)).catch((err) => console.warn('face tracking unavailable', err));
   } catch (err) {
     console.error(err);
     $('#modelNote').textContent = 'hand tracking failed to load. the keys and buttons still work';

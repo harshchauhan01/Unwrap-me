@@ -72,10 +72,11 @@ export async function noteFor(session) {
   return { ...d, to: session.role === 'user' && d.to === DEFAULT_NOTE.to ? session.username : d.to, personal: false };
 }
 
+/** Notes it down. Best effort: what they did has already happened, so a missed line here must not turn it into an error. */
 export async function logActivity(session, type, detail = null) {
   await q('INSERT INTO activity (username, role, type, detail) VALUES ($1, $2, $3, $4::jsonb)', [
     session.username, session.role, type, detail == null ? null : JSON.stringify(detail),
-  ]);
+  ]).catch((err) => console.error('activity not saved:', type, err.message));
 }
 
 export function publicUser(u) {

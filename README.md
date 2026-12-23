@@ -88,6 +88,9 @@ Handy: `http://localhost:5173/?gift` jumps straight to the rating and present (o
 4. Redeploy. Open `https://<your-project>.vercel.app/login`, log in as admin, add the people you're giving
    it to, and use **copy login details** to send each one their link, name and secret word.
 
+The server runs in Vercel's `cle1` region (`regions` in `vercel.json`), next to a Neon database in us-east-2 (Ohio). If
+yours is somewhere else, change it to the closest one: every page waits for the trip between the two.
+
 Vercel's free Hobby plan is for personal, non-commercial use, which a personal gift is.
 
 ## How it's put together

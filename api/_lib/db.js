@@ -1,6 +1,8 @@
 // The database. On Vercel: Neon Postgres (DATABASE_URL). Locally without DATABASE_URL: the same SQL on an
 // embedded Postgres (PGlite) kept in .data/pglite, so everything works before you have a Neon account.
-// Tables are created on first use.
+// Tables are created on first use, in one go, and only when SCHEMA has changed since the last time.
+import { createHash } from 'node:crypto';
+import { HttpError, sleep } from './http.js';
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -107,12 +109,41 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC)`,
 ];
 
+// Neon answers over the internet, so now and then a connection drops. A read is simply asked again. A change is only
+// sent again when it surely never left (else it could happen twice).
+const TRIES = 3, WAIT = [150, 600], READ_MS = 12000, WRITE_MS = 20000;
+const UNSENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETDOWN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+const isRead = (text) => /^\s*SELECT\b/i.test(text);
+function trouble(err) {
+  const e = err?.sourceError ?? err;
+  if (UNSENT.has(e?.cause?.code ?? e?.code)) return 'unsent';
+  const lost = err?.sourceError || ['TimeoutError', 'AbortError'].includes(e?.name) || e instanceof TypeError || /^Server error \(HTTP status (429|5\d\d)\)/.test(e?.message ?? '');
+  return lost ? 'lost' : null; // (null: the database answered, the query itself is wrong)
+}
+async function steady(run, read) {
+  for (let n = 1; ; n++) {
+    try {
+      return await run({ fetchOptions: { signal: AbortSignal.timeout(read ? READ_MS : WRITE_MS) } });
+    } catch (err) {
+      const why = trouble(err);
+      if (!why) throw err;
+      if (n < TRIES && (read || why === 'unsent')) { await sleep(WAIT[n - 1]); continue; }
+      console.error(`database: no answer (try ${n})`, (err.sourceError ?? err)?.cause?.code ?? err.message);
+      throw new HttpError(503, 'the database didn’t answer. try again in a moment');
+    }
+  }
+}
+
+/** { query(text, params) → rows, batch(texts): all of them or none } */
 async function connect() {
   const url = process.env.DATABASE_URL;
   if (url) {
     const { neon } = await import('@neondatabase/serverless');
     const sql = neon(url);
-    return { query: (text, params = []) => sql.query(text, params) };
+    return {
+      query: (text, params = []) => steady((o) => sql.query(text, params, o), isRead(text)),
+      batch: (texts) => steady((o) => sql.transaction(texts.map((t) => sql.query(t)), o), true), // (safe to repeat: IF NOT EXISTS)
+    };
   }
   if (process.env.VERCEL) throw new Error('DATABASE_URL is not set: add a Neon database to this Vercel project');
   // a variable name so Vercel's bundler doesn't pack the local-only database into the functions
@@ -121,20 +152,34 @@ async function connect() {
   const dir = process.env.PGLITE_DIR || '.data/pglite';
   (await import('node:fs')).mkdirSync(dir, { recursive: true });
   const pg = new PGlite(dir);
-  return { query: async (text, params = []) => (await pg.query(text, params)).rows };
+  return {
+    query: async (text, params = []) => (await pg.query(text, params)).rows,
+    batch: (texts) => pg.transaction(async (tx) => { for (const t of texts) await tx.query(t); }),
+  };
+}
+
+// the tables are up to date when settings holds this. Asking takes one trip; setting them up takes one more
+const VERSION = createHash('sha256').update(SCHEMA.join('\n')).digest('hex').slice(0, 16);
+async function setUp(c) {
+  const [row] = await c.query("SELECT value FROM settings WHERE key = 'schema'").catch((err) => {
+    if (err.code === '42P01') return []; // no tables at all yet
+    throw err;
+  });
+  if (row?.value === VERSION) return;
+  await c.batch([
+    'SELECT pg_advisory_xact_lock(20261225)', // two servers starting at once take turns
+    ...SCHEMA,
+    `INSERT INTO settings (key, value) VALUES ('schema', '"${VERSION}"') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+  ]);
 }
 
 let ready = null;
 async function db() {
-  ready ||= (async () => {
-    const c = await connect();
-    for (const s of SCHEMA) await c.query(s);
-    return c;
-  })();
+  const mine = ready ||= connect().then(async (c) => { await setUp(c); return c; });
   try {
-    return await ready;
+    return await mine;
   } catch (err) {
-    ready = null;
+    if (ready === mine) ready = null; // the next request starts over
     throw err;
   }
 }

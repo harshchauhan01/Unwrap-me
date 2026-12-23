@@ -16,11 +16,10 @@ export const GET = route(async (request) => {
   const kind = p.get('kind');
   if (kind && KINDS[kind]) { params.push(kind); where.push(`m.kind = $${params.length}`); }
   const limit = Math.min(500, Math.max(1, Number(p.get('limit')) || 200));
-  const rows = await q(
+  const [rows, [t]] = await Promise.all([q(
     `SELECT m.id, m.user_id, m.kind, m.mime, m.size, m.duration_ms, m.created_at, u.username
      FROM media m JOIN users u ON u.id = m.user_id
-     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY m.created_at DESC LIMIT ${limit}`, params);
-  const [t] = await q('SELECT count(*) AS n, COALESCE(sum(size), 0) AS bytes FROM media');
+     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY m.created_at DESC LIMIT ${limit}`, params), q('SELECT count(*) AS n, COALESCE(sum(size), 0) AS bytes FROM media')]);
   return json({ media: rows.map(publicMedia), totals: { count: Number(t.n), bytes: Number(t.bytes), limit: totalLimit() } });
 });
 

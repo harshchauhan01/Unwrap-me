@@ -6,7 +6,7 @@ import { EXTRAS, extrasOf } from '../_lib/data.js';
 
 export const GET = route(async (request) => {
   const s = await requireSession(request);
-  if (s.role === 'user') await q('UPDATE users SET last_seen_at = now() WHERE id = $1', [s.user.id]);
+  if (s.role === 'user') await q('UPDATE users SET last_seen_at = now() WHERE id = $1', [s.user.id]).catch(() => {}); // (not worth failing for)
   // name: what they're called on the wrapping. opensIn: ms until their present may be opened (0 = now)
   // extras: the christmas extras they have (the admin, who's only trying the app, has them all)
   const extras = s.role === 'user' ? extrasOf(s.user) : Object.fromEntries(EXTRAS.map((k) => [k, true]));

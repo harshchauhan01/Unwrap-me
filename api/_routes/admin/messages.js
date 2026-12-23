@@ -17,10 +17,9 @@ export const GET = route(async (request) => {
   const p = new URL(request.url).searchParams;
   const userId = Number(p.get('userId')) || null;
   const limit = Math.min(500, Math.max(1, Number(p.get('limit')) || 200));
-  const rows = await q(
+  const [rows, [{ n }]] = await Promise.all([q(
     `SELECT m.*, u.username FROM messages m JOIN users u ON u.id = m.user_id
-     ${userId ? 'WHERE m.user_id = $1' : ''} ORDER BY m.created_at DESC LIMIT ${limit}`, userId ? [userId] : []);
-  const [{ n }] = await q('SELECT count(*) AS n FROM messages WHERE read_at IS NULL');
+     ${userId ? 'WHERE m.user_id = $1' : ''} ORDER BY m.created_at DESC LIMIT ${limit}`, userId ? [userId] : []), q('SELECT count(*) AS n FROM messages WHERE read_at IS NULL')]);
   return json({ messages: rows.map(pub), unread: Number(n) });
 });
 
