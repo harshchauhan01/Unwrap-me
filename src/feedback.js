@@ -1,5 +1,5 @@
 // Feedback after the personal note: once they've read it to the last page and closed it (and seen the surprise
-// photos), a little card asks if they'd like to say what they thought, then the questions open. The questions are
+// photos), a little card asks if they'd like to say what they thought, then the questions open, one at a time. They are
 // written per person in the admin panel (their Note tab): pick one, pick any, or write an answer. None = nothing
 // asks. Each question is asked until they send their feedback once. Styles live in feedback.css.
 
@@ -11,6 +11,9 @@ export const FEEDBACK = {
   title: 'so, tell me',
   many: 'pick as many as you like',
   write: 'write anything…',
+  of: (n, all) => `${n} of ${all}`,
+  next: 'next',
+  back: 'back',
   send: 'send',
   sending: 'sending…',
   empty: 'answer at least one first',
@@ -24,7 +27,7 @@ const make = (tag, cls, text) => { const n = document.createElement(tag); if (cl
 
 /** onSend({ question id: 'text' or ['option', …] }) → a promise, rejected with words to show if it couldn't be sent. */
 export function initFeedback({ host, snd, burst, onEvent, onSend }) {
-  let questions = [], pop = null, form = null, shownAt = 0, sending = false, sent = false;
+  let questions = [], pop = null, form = null, shownAt = 0, step = 0, steppedAt = 0, sending = false, sent = false;
 
   function open(node) {
     pop = make('div', 'gf-notepop pn fb');
@@ -35,6 +38,7 @@ export function initFeedback({ host, snd, burst, onEvent, onSend }) {
       const act = e.target.closest('[data-fb]')?.dataset.fb;
       if (act === 'yes') swap();
       else if (act === 'no') later();
+      else if (act === 'back') go(step - 1);
       else if (e.target === pop && !(form?.isConnected && !sent && given(form))) later(); // (a tap beside it doesn't lose what they wrote)
     });
     host.append(pop);
@@ -63,7 +67,7 @@ export function initFeedback({ host, snd, burst, onEvent, onSend }) {
   function swap() {
     pop.remove();
     pop = null;
-    form ||= build();
+    form ||= build(); // (reopened: the question they had got to)
     open(form);
     snd('peel');
     onEvent('feedback_open');
@@ -77,13 +81,15 @@ export function initFeedback({ host, snd, burst, onEvent, onSend }) {
     f.setAttribute('role', 'dialog');
     f.setAttribute('aria-modal', 'true');
     f.setAttribute('aria-label', FEEDBACK.title);
-    f.innerHTML = `<div class="fb-body"><h2 class="fb-title" tabindex="-1">${FEEDBACK.title}</h2></div>`;
-    const body = f.firstElementChild;
+    f.innerHTML = `<button class="fb-x" data-fb="no" type="button" aria-label="${FEEDBACK.no}">×</button><div class="fb-body"><h2 class="fb-title" tabindex="-1">${FEEDBACK.title}</h2><p class="fb-count"></p></div>`;
+    const body = f.querySelector('.fb-body');
     questions.forEach((x, i) => {
       const set = make('fieldset', 'fb-q');
       set.dataset.id = x.id;
       set.dataset.type = x.type;
-      set.append(make('legend', '', x.text));
+      const say = make('legend', '', x.text);
+      say.tabIndex = -1;
+      set.append(say);
       if (x.type === 'text') {
         const t = make('textarea', 'fb-text');
         t.rows = 2;
@@ -111,12 +117,39 @@ export function initFeedback({ host, snd, burst, onEvent, onSend }) {
     const err = make('p', 'fb-err');
     err.setAttribute('role', 'alert');
     const acts = make('div', 'actions');
-    acts.innerHTML = btn('send', FEEDBACK.send, 'candy', 'submit') + btn('no', FEEDBACK.no, 'gingham');
+    acts.innerHTML = btn('back', FEEDBACK.back, 'gingham') + btn('send', FEEDBACK.send, 'candy', 'submit');
     body.append(err, acts);
     f.addEventListener('input', () => { err.textContent = ''; });
     f.addEventListener('change', (e) => { if (e.target.closest('.fb-option')) snd('pop'); });
-    f.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (performance.now() - steppedAt < 350) return; // (a double tap on next: it would skip a question, or send)
+      if (step < questions.length - 1) go(step + 1); else send();
+    });
+    step = 0;
+    put(f);
     return f;
+  }
+
+  /** Only the question they're on, and the buttons that fit it: back from the second on, send on the last. */
+  function put(f) {
+    const last = questions.length - 1;
+    f.querySelectorAll('.fb-q').forEach((s, i) => { s.hidden = i !== step; });
+    f.querySelector('.fb-count').textContent = last ? FEEDBACK.of(step + 1, last + 1) : '';
+    f.querySelector('.fb-err').textContent = '';
+    f.querySelector('[data-fb=back]').hidden = step === 0;
+    f.querySelector('[data-fb=send] .word').textContent = step === last ? FEEDBACK.send : FEEDBACK.next;
+  }
+  function go(to) {
+    if (sending || sent || to < 0 || to >= questions.length) return;
+    form.classList.toggle('back', to < step);
+    step = to;
+    steppedAt = performance.now();
+    put(form);
+    form.classList.add('moved'); // (the first one comes in with the card)
+    snd('swish', 0.3);
+    form.scrollTop = 0;
+    form.querySelector('.fb-q:not([hidden]) legend').focus({ preventScroll: true }); // the next Tab is its first option
   }
 
   const read = (f) => Object.fromEntries([...f.querySelectorAll('.fb-q')].map((s) => [s.dataset.id,
@@ -129,6 +162,7 @@ export function initFeedback({ host, snd, burst, onEvent, onSend }) {
     if (!given(mine)) { err.textContent = FEEDBACK.empty; return; }
     sending = true;
     b.disabled = true;
+    mine.querySelector('[data-fb=back]').disabled = true;
     b.firstElementChild.textContent = FEEDBACK.sending;
     try {
       await onSend(read(mine));
@@ -145,6 +179,7 @@ export function initFeedback({ host, snd, burst, onEvent, onSend }) {
     } catch (e) {
       err.textContent = e.message;
       b.disabled = false;
+      mine.querySelector('[data-fb=back]').disabled = false;
       b.firstElementChild.textContent = FEEDBACK.send;
     } finally {
       sending = false;

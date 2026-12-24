@@ -632,7 +632,7 @@ async function openPerson(id, tab = 'account', extra = {}) {
       </form>
       <form class="form form-section" id="questionsForm" style="margin-top:26px" novalidate>
         <h3>Feedback questions</h3>
-        <p class="muted" style="margin:0">After they read the personal note to its last page and close it, they’re asked if they’d like to say what they thought, then see these. They can skip any. Their answers arrive under Messages. No questions = nobody asks.</p>
+        <p class="muted" style="margin:0">After they read the personal note to its last page and close it, they’re asked if they’d like to say what they thought, then see these one at a time. They can skip any. Their answers arrive under Messages. No questions = nobody asks.</p>
         <p class="callout" data-no-pages ${u.pages.length ? 'hidden' : ''}>${esc(u.username)} has no personal note yet, so they won’t see these until you add a page above.</p>
         <div class="pages" data-questions></div>
         <div><button class="btn" type="button" data-q-add>${I.plus}Add a question</button></div>

@@ -64,7 +64,7 @@ The admin panel (`/admin`) has a sidebar with these pages:
   asks "did you get bored?" (*keep reading* or *close it*; words at the top of `src/pages.js`). No pages, no button.
 - **Feedback questions** (same tab): up to 10 questions for after the personal note, each *pick one*, *pick any* or
   *write an answer*. Once they've read to the last page and closed it, a card asks if they'd like to say what they
-  thought, then the questions open; they can skip any. Answers arrive under **Messages**. After they send it they
+  thought, then the questions open one at a time (next and back); they can skip any. Answers arrive under **Messages**. After they send it they
   aren't asked the same questions again (delete it under Messages to let them).
 - **Christmas extras** (a person's **Details** tab): four switches per person, all on by default: face filters
   (nod to swap), falling snow, make a wish, and christmas frames for the photo card. The first three are in a
