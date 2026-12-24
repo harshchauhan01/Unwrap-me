@@ -16,7 +16,7 @@ and **see the gift** sit at the end of the bottom buttons; they hide while wrapp
 
 Once the present has been opened, **want to explore more?** appears in the top right corner (only for people the
 admin turned the shop on for, and picked items for): are you sure? (three times) → your message and "do you
-want to proceed?" → *pick your christmas present from your secret santa* → cart → address → santa has fallen asleep over the bill, and three knocks on his door wake him → a christmas bill, *paid by: the cuteness* (your words).
+want to proceed?" → *pick your christmas present from your secret santa* → cart → address → santa has fallen asleep over the bill, and three knocks on his door wake him → a christmas bill, with a green PAID stamp and, at the end, *paid by: your smile* (your words). The bill has a token, the same one you see under **Orders**, and buttons to share it (the phone's share menu: WhatsApp, Instagram…) or download it as a picture. The picture leaves out their address and phone number.
 Nothing is charged. The other words and the currency are in `src/shop-config.js`.
 
 ## Who can use it
@@ -123,6 +123,7 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |
 | `login.html`, `src/login.js`, `auth.css` | the login page |
 | `admin.html`, `src/admin.js`, `admin.css` | the admin panel |
+| `src/bill.js` | the bill as a picture, to share or download |
 | `src/santa.js`, `src/santa-art.js`, `santa.css` | santa's nap before the bill: story and knocking, its pictures, its styles (words in `src/shop-config.js`) |
 | `src/film.js`, `src/film-art.js`, `film.css` | the opening film: story and camera, its pictures, its buttons |
 | `src/session.js` | sends logged-out visitors to `/login`, records activity |

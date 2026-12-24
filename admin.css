@@ -311,6 +311,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .shop-h { margin: 26px 0 10px; font-size: 14px; }
 .order-lines { list-style: none; margin: 8px 0 0; padding: 0; max-width: 420px; }
 .order-lines li { display: flex; justify-content: space-between; gap: 14px; padding: 4px 0; overflow-wrap: anywhere; }
+.order-lines li > span:last-child { flex: none; white-space: nowrap; }
 .order-lines .sum { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); font-weight: 650; }
 .order-to { margin: 10px 0 0; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 .shop-page { max-width: 640px; }
@@ -346,3 +347,4 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .fb-answers dd:last-child { margin-bottom: 0; }
 .fb-answers .text { flex: 1; margin: 2px 0 0; }
 .fb-pick { padding: 4px 12px; border-radius: 14px; background: var(--accent-soft); color: #9c1f29; font-weight: 550; overflow-wrap: anywhere; }
+.token-tag { background: var(--amber-soft); color: var(--amber); letter-spacing: .04em; }

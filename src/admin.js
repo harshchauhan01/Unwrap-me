@@ -147,6 +147,8 @@ const ACT = {
   frame_pick: ['🖼️', 'picked a christmas frame'],
   shop_open: ['🛍️', 'explored more'],
   shop_order: ['🧾', 'checked out'],
+  shop_share: ['📤', 'shared their bill'],
+  shop_save: ['⬇️', 'downloaded their bill'],
   admin_add_item: ['🛍️', 'added a shop item for'],
   admin_shop_message: ['💌', 'changed the shop message for'],
   admin_shop_on: ['🟢', 'turned on the shop for'],
@@ -975,7 +977,7 @@ function orderItem(o, showWho = true) {
   return `<div class="msg${o.readAt ? '' : ' unread'}">
     ${showWho ? avatar(o.username) : ''}
     <div class="body">
-      <div class="head"><b>${showWho ? `${esc(o.username)} · ` : ''}No. ${String(o.id).padStart(4, '0')}</b><time datetime="${esc(o.createdAt)}" title="${esc(fmtTime(o.createdAt))}">${esc(ago(o.createdAt))}</time>${o.readAt ? '' : '<span class="new">New</span>'}</div>
+      <div class="head"><b>${showWho ? `${esc(o.username)} · ` : ''}No. ${String(o.id).padStart(4, '0')}</b><span class="wish-tag token-tag" title="The token on their bill">${esc(o.token)}</span><time datetime="${esc(o.createdAt)}" title="${esc(fmtTime(o.createdAt))}">${esc(ago(o.createdAt))}</time>${o.readAt ? '' : '<span class="new">New</span>'}</div>
       <ul class="order-lines">${o.items.map((i) => `<li><span>${i.emoji ? `${esc(i.emoji)} ` : ''}${esc(i.name)} <span class="faint">× ${esc(i.qty)}</span></span><span>${esc(money(i.price * i.qty))}</span></li>`).join('')}<li class="sum"><span>Total</span><span>${esc(money(o.total))}</span></li></ul>
       ${o.suggestion ? `<div class="order-wish"><b>They also suggested</b>${esc(o.suggestion)}</div>` : ''}
       <p class="order-to">${esc(addressText(o.address))}</p>
@@ -1122,7 +1124,7 @@ views.shop = async function shopView(root) {
     <div class="field" style="margin-bottom:16px"><label for="shopWho">Items for</label><select id="shopWho">${data.users.map((u) => `<option value="${u.id}" ${u.id === shopFor ? 'selected' : ''}>${esc(u.username)}</option>`).join('')}</select></div>
     <div id="shopPage"></div>
     <form class="form shop-form" id="paidForm" style="margin-top:26px">
-      <div class="field"><label for="paidBy">Bill is paid by</label><input id="paidBy" name="paidBy" maxlength="80"><span class="hint">Shown at the end of everyone’s bill as “paid by: …”. Empty = the cuteness.</span></div>
+      <div class="field"><label for="paidBy">Bill is paid by</label><input id="paidBy" name="paidBy" maxlength="80"><span class="hint">Shown at the end of everyone’s bill as “paid by: …”. Empty = your smile.</span></div>
       <p class="form-error" role="alert"></p>
       <div class="form-foot"><button class="btn btn-primary" type="submit">Save</button></div>
     </form>

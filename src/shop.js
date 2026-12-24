@@ -1,8 +1,9 @@
 // "want to explore more?" → are you sure? (three times) → the admin's message → the items picked for you → cart → address → the bill,
-// paid by the cuteness (or whatever the admin wrote). Nothing is charged. Builds its own DOM; words in shop-config.js, styles in shop.css.
+// stamped as paid by their smile (or whatever the admin wrote). Nothing is charged. Builds its own DOM; words in shop-config.js, styles in shop.css.
 import { SHOP, money } from './shop-config.js';
 import { me } from './session.js';
 import { holly } from './filters.js';
+import { billPicture, billNo, billDate, shareBill, saveBill } from './bill.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MAX_QTY = 10;
@@ -21,7 +22,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
   const cart = new Map(); // item id → how many
   let address = {};       // kept while the page is open, so going back doesn't lose it
   let suggestion = ''; // something they'd like that isn't in the shop
-  let order = null, paidBy = '';
+  let order = null, paidBy = '', picture = null; // picture: the bill to share, a promise
   let root = null, open = false, closing = false, sending = false, view = 'sure';
   const snd = (name, ...a) => { try { getSound()?.[name]?.(...a); } catch {} };
 
@@ -77,17 +78,19 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
         <div class="actions"><button class="b" type="submit" data-tape="candy"><span class="word">see the bill</span></button>${btn('cart', 'back', 'gingham')}</div>
       </form>`,
     bill: () => `
-      <div class="sh-scroll">
+      <div class="sh-mid"><div class="sh-scroll">
         <h2 tabindex="-1">${esc(SHOP.bill.title)}</h2>
-        <p class="sh-meta">no. ${String(order.id).padStart(4, '0')} · ${esc(new Date(order.createdAt).toLocaleDateString(SHOP.locale, { day: 'numeric', month: 'short', year: 'numeric' }))}</p>
+        <p class="sh-meta">no. ${billNo(order)} · ${esc(billDate(order))}</p>
         <p class="sh-from">${esc(SHOP.bill.from)}</p>
+        <p class="sh-token"><small>${esc(SHOP.bill.token)}</small><b>${esc(order.token)}</b></p>
         <p class="sh-to">for ${esc(order.address.name)}<br>${esc(order.address.line)}<br>${esc(order.address.city)} ${esc(order.address.pin)}${order.address.phone ? `<br>${esc(order.address.phone)}` : ''}</p>
         <table><tbody>${order.items.map((i) => `<tr><td>${esc(i.name)}<small>${i.qty} × ${esc(money(i.price))}</small></td><td>${esc(money(Math.round(i.price * 100) * i.qty / 100))}</td></tr>`).join('')}</tbody>
           <tfoot><tr><th scope="row">total</th><td>${esc(money(order.total))}</td></tr></tfoot></table>
         ${order.suggestion ? `<p class="sh-wish">${esc(SHOP.suggest.bill)}<b>${esc(order.suggestion)}</b></p>` : ''}
-        <p class="sh-paid">paid by: <b>${esc(paidBy)}</b></p>
-      </div>
-      <div class="actions">${btn('close', SHOP.bill.done)}</div>`,
+      </div><p class="sh-stamp">${esc(SHOP.bill.paid)}</p></div>
+      <p class="sh-paid">${esc(SHOP.bill.by)} <b>${esc(paidBy)}</b></p>
+      <p class="sh-note" role="status">${esc(SHOP.bill.note)}</p>
+      <div class="actions">${btn('share', SHOP.bill.share)}${btn('save', SHOP.bill.save, 'dots')}${btn('close', SHOP.bill.done, 'gingham')}</div>`,
   };
 
   function draw(name, focus = true) {
@@ -157,7 +160,8 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
       }));
       cart.clear();
       suggestion = '';
-      if (open) { await wake(); draw('bill'); enter('unfold'); snd('tada'); }
+      drawPicture();
+      if (open) { await wake(); draw('bill'); enter('unfold'); snd('tada'); setTimeout(() => { if (open && view === 'bill') snd('rattle', 0.9); }, 1050); } // (the stamp lands)
     } catch (e) {
       if (e.status === 409) await load().catch(() => {}); // the admin changed the shop meanwhile
       err.textContent = e.message;
@@ -165,6 +169,33 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
       b.querySelector('.word').textContent = 'see the bill';
     } finally {
       sending = false;
+    }
+  }
+
+  // the bill as a picture: made ahead, so the share menu opens right on the tap (iPhones insist on that)
+  function drawPicture() {
+    picture = billPicture(order, paidBy);
+    picture.catch(() => {});
+  }
+  let passing = false;
+  async function pass(act) {
+    if (passing) return;
+    passing = true;
+    const mine = order, say = (text) => { if (view === 'bill' && order === mine) root.querySelector('.sh-note').textContent = text; };
+    try {
+      const slow = setTimeout(() => say(SHOP.bill.wait), 300);
+      const blob = await picture.finally(() => clearTimeout(slow));
+      let did = act === 'share' ? await shareBill(blob, mine) : await saveBill(blob, mine);
+      const instead = did === 'no';
+      if (instead) did = await saveBill(blob, mine);
+      say(instead ? SHOP.bill.noShare : did === 'saved' ? SHOP.bill.saved : SHOP.bill.note);
+      if (did !== 'closed') onEvent(act === 'share' && !instead ? 'shop_share' : 'shop_save');
+    } catch (e) {
+      console.warn('bill picture', e);
+      say(SHOP.bill.failed);
+      drawPicture(); // (so trying again can work)
+    } finally {
+      passing = false;
     }
   }
 
@@ -197,6 +228,7 @@ export function initShop({ getSound = () => null, onOpen = () => {}, onClose = (
       const act = t.dataset.act;
       if (!act) return;
       if (act === 'close') return close();
+      if (act === 'share' || act === 'save') return pass(act);
       readAddress();
       if (act === 'yes') {
         if (asked < SHOP.sure.length - 1) return ask(asked + 1);

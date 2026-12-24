@@ -78,8 +78,6 @@
 .sh td + td, .sh tfoot td { padding-left: 12px; text-align: right; white-space: nowrap; }
 .sh td small { display: block; font-size: 13px; color: #6d5a4a; }
 .sh tfoot th, .sh tfoot td { padding-top: 12px; border-top: 1.5px dashed rgba(42, 28, 20, .3); font-size: 20px; color: #8f1f27; }
-.sh-paid { margin: 16px 0 4px; font: 600 26px/1.2 var(--hand); }
-.sh-paid b { color: var(--red); }
 
 /* christmas: the items, the cart, the address and the bill (the questions before them stay as they were) */
 .sh.xmas { background: linear-gradient(rgba(12, 44, 30, .8), rgba(28, 72, 48, .72)); }
@@ -103,8 +101,22 @@
 .sh.xmas .sh-lines li { border-bottom-color: rgba(31, 107, 66, .35); }
 .sh.xmas .sh-suggest { color: #1f5a34; }
 .sh.xmas[data-view="bill"] .paper-card { padding-bottom: 32px; border-bottom-width: 0; }
-.sh.xmas[data-view="bill"] .sh-scroll { max-height: calc(100dvh - 200px); }
 .sh.xmas tfoot th, .sh.xmas tfoot td { color: #1f5a34; }
+/* the bill's token, the line about sending it, and room for the buttons */
+.sh[data-view="bill"] .sh-body { display: flex; flex-direction: column; max-height: calc(100dvh - 128px); }
+.sh.xmas[data-view="bill"] .sh-scroll { flex: 0 1 auto; min-height: 0; max-height: none; box-sizing: border-box; padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent); mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+.sh.xmas[data-view="bill"] .paper-card { width: min(446px, 100%); }
+/* a light green PAID stamp in the middle, over whatever part of the bill is showing; "paid by" stays in view at the end */
+.sh-mid { position: relative; flex: 0 1 auto; min-height: 96px; display: flex; flex-direction: column; }
+.sh-stamp { position: absolute; left: 50%; top: 50%; margin: 0; padding: 2px 24px 4px; border: 6px solid #1c8a4a; border-radius: 14px; outline: 2px solid #1c8a4a; outline-offset: -13px; font: 900 64px/1.25 'Arial Black', Impact, sans-serif; letter-spacing: .04em; color: #1c8a4a; opacity: .24; transform: translate(-50%, -50%) rotate(-16deg); mix-blend-mode: multiply; pointer-events: none; user-select: none; -webkit-user-select: none; animation: shStamp .32s cubic-bezier(.5, 0, .9, .6) .75s both; }
+@keyframes shStamp { from { opacity: 0; transform: translate(-50%, -50%) rotate(-28deg) scale(2.4); } to { opacity: .24; transform: translate(-50%, -50%) rotate(-16deg) scale(1); } }
+.sh-paid { flex: none; margin: 2px 0 0; font: 600 25px/1.15 var(--hand); overflow-wrap: anywhere; }
+.sh-paid b { color: var(--red); }
+.sh-token { display: inline-block; margin: 10px 0 0; padding: 5px 22px 8px; background: #fff3d6; border: 2px dashed #b3202b; }
+.sh-token small { display: block; color: #6d5a4a; font-size: 13px; }
+.sh-token b { font: 400 25px/1.1 var(--type); letter-spacing: .04em; color: #b3202b; user-select: all; -webkit-user-select: all; }
+.sh-note { flex: none; margin: 8px 0 0; padding-top: 8px; border-top: 1.5px dashed rgba(42, 28, 20, .3); font: 600 20px/1.15 var(--hand); color: #1f5a34; }
+.sh[data-view="bill"] .actions { flex: none; margin-top: 10px; gap: 8px; }
 .sh-from { margin: 6px 0 0; font: 600 23px/1.2 var(--hand); color: #1f5a34; }
 
 @media (max-width: 640px) {
@@ -122,4 +134,13 @@
   .sh-lines .sh-pic { width: 40px; height: 40px; }
   .sh-lines li > strong { grid-column: 2 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { #exploreBtn, .sh, .sh .paper-card[data-enter], .sh.xmas::before, .sh.xmas .paper-card::after { animation: none; } }
+@media (max-height: 520px) { /* a phone held sideways: the token is seen without scrolling */
+  .sh.xmas[data-view="bill"] .paper-card { width: min(640px, 100%); padding-top: 44px; padding-bottom: 20px; }
+  .sh.xmas[data-view="bill"] .sh-body { max-height: calc(100dvh - 112px); }
+  .sh.xmas[data-view="bill"] h2 { font-size: 30px; padding-bottom: 0; }
+  .sh.xmas[data-view="bill"] .sh-from { margin: 0; font-size: 19px; }
+  .sh-token { margin-top: 4px; padding: 2px 18px 4px; }
+  .sh-paid { margin-top: 4px; font-size: 20px; }
+  .sh[data-view="bill"] .sh-note { margin-top: 4px; padding-top: 4px; }
+}
+@media (prefers-reduced-motion: reduce) { #exploreBtn, .sh, .sh .paper-card[data-enter], .sh.xmas::before, .sh.xmas .paper-card::after, .sh-stamp { animation: none; } }

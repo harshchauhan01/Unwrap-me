@@ -24,7 +24,14 @@ export const SHOP = {
     knocks: ['knock', 'knock knock', 'knock!!!'],
     stirs: ['hmm… zzz', 'five more minutes…'], awake: 'oh! your bill!', gives: 'here you go!',
   },
-  bill: { title: 'your christmas bill', from: 'from: your secret santa 🎅', /* "paid by" is set in the admin panel, Shop items */ done: 'merry christmas' },
+  // "paid by: …" at the end: who by is set in the admin panel, Shop items
+  bill: {
+    title: 'your christmas bill', from: 'from: your secret santa 🎅', token: 'your token', paid: 'PAID', by: 'paid by:', done: 'merry christmas',
+    note: 'this is your bill, and your token too. just send it to whoever sent you this',
+    share: 'share', save: 'download', saved: 'saved!', wait: 'one moment…',
+    noShare: 'this browser can’t share pictures, so it’s downloaded instead. send it on whatsapp or instagram from there',
+    failed: 'that didn’t work. try again, or take a screenshot',
+  },
 };
 
 const fmt = new Intl.NumberFormat(SHOP.locale, { style: 'currency', currency: SHOP.currency, minimumFractionDigits: 0, maximumFractionDigits: 2 });
