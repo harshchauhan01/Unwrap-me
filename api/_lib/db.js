@@ -110,24 +110,31 @@ const SCHEMA = [
 ];
 
 // Neon answers over the internet, so now and then a connection drops. A read is simply asked again. A change is only
-// sent again when it surely never left (else it could happen twice).
-const TRIES = 3, WAIT = [150, 600], READ_MS = 12000, WRITE_MS = 20000;
+// sent again when it surely never ran (else it could happen twice). The free database also sleeps when nobody is
+// here and needs a few seconds to start, so the waits add up to about five; nothing new is tried after GIVE_UP_MS.
+const WAIT = [150, 600, 1500, 3000], READ_MS = 12000, WRITE_MS = 20000, GIVE_UP_MS = 20000;
 const UNSENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETDOWN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+// what Postgres says when it's starting (57P03), full (53300) or not reachable (08001, 08004): the query never ran.
+// Stopped or cut off halfway (57P01, 57P02, 08000, 08003, 08006): it might have
+const NOT_YET = new Set(['57P03', '53300', '08001', '08004']), CUT_OFF = new Set(['57P01', '57P02', '08000', '08003', '08006']);
 const isRead = (text) => /^\s*SELECT\b/i.test(text);
 function trouble(err) {
   const e = err?.sourceError ?? err;
   if (UNSENT.has(e?.cause?.code ?? e?.code)) return 'unsent';
-  const lost = err?.sourceError || ['TimeoutError', 'AbortError'].includes(e?.name) || e instanceof TypeError || /^Server error \(HTTP status (429|5\d\d)\)/.test(e?.message ?? '');
+  if (NOT_YET.has(err?.code) || /couldn't connect to compute node/i.test(err?.message ?? '')) return 'unsent';
+  // (Neon's own errors have no Postgres code)
+  const lost = err?.sourceError || CUT_OFF.has(err?.code) || (err?.name === 'NeonDbError' && !err.code) || ['TimeoutError', 'AbortError'].includes(e?.name) || e instanceof TypeError || /^Server error \(HTTP status (429|5\d\d)\)/.test(e?.message ?? '');
   return lost ? 'lost' : null; // (null: the database answered, the query itself is wrong)
 }
 async function steady(run, read) {
+  const start = Date.now();
   for (let n = 1; ; n++) {
     try {
       return await run({ fetchOptions: { signal: AbortSignal.timeout(read ? READ_MS : WRITE_MS) } });
     } catch (err) {
       const why = trouble(err);
       if (!why) throw err;
-      if (n < TRIES && (read || why === 'unsent')) { await sleep(WAIT[n - 1]); continue; }
+      if (n <= WAIT.length && Date.now() - start < GIVE_UP_MS && (read || why === 'unsent')) { await sleep(WAIT[n - 1]); continue; }
       console.error(`database: no answer (try ${n})`, (err.sourceError ?? err)?.cause?.code ?? err.message);
       throw new HttpError(503, 'the database didn’t answer. try again in a moment');
     }
