@@ -102,8 +102,9 @@ async function copy(text, what = 'Copied') {
   }
   toast(what);
 }
-const loginMessage = (username, password) => `🎁 You've got a present!\n\nOpen: ${location.origin}/login\nName: ${username}\nSecret word: ${password}`;
-const linkMessage = (url) => `🎁 You've got a present!\n\nJust open this link: ${url}`;
+// (it's a surprise: these don't say what it is)
+const loginMessage = (username, password) => `I have something for you.\n\nOpen: ${location.origin}/login\nName: ${username}\nSecret word: ${password}`;
+const linkMessage = (url) => `I have something for you.\n\nJust open this link: ${url}`;
 
 function toast(msg, type = 'ok') {
   const t = document.createElement('div');

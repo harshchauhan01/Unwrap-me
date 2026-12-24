@@ -1,36 +1,32 @@
 // Gift links, /g/<token> (rewritten to /api/magic?t=<token>).
-//   GET                → a tiny page with the link's preview (title, picture). It logs nobody in and counts nothing:
-//                        WhatsApp, iMessage and co. open links by themselves to draw that preview.
+//   GET                → a tiny page with the link's preview. It logs nobody in and counts nothing: WhatsApp, iMessage
+//                        and co. open links by themselves to draw that preview. It's a surprise, so nothing in this
+//                        page says it's a present, and it has no picture.
 //   POST { token }     → what that page sends once a person is looking at it: logs them in → { to: '/' }
 // A bad, expired, used-up or turned-off link goes to the login page with a message. Each open counts once
 // toward the link's open limit, if it has one (except before their day: that only shows the countdown).
 import { json, readJson, route } from '../_lib/http.js';
 import { sessionCookie, opensIn } from '../_lib/auth.js';
 import { q } from '../_lib/db.js';
-import { hashToken, looksLikeToken, siteOrigin } from '../_lib/links.js';
+import { hashToken, looksLikeToken } from '../_lib/links.js';
 import { logActivity } from '../_lib/data.js';
 
-const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-// The page reads the token from its own address, so the token is never written into the HTML.
-const page = (site) => `<!doctype html>
+// The page reads the token from its own address, so the token is never written into the HTML. No icon: some apps put
+// it in the preview, and the app's own is a gift box.
+const PAGE = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>a present for you</title>
-  <meta name="description" content="someone wrapped this up for you. open it to see what’s inside.">
+  <title>something for you</title>
+  <meta name="description" content="tap to open">
   <meta name="robots" content="noindex">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="unwrap me">
-  <meta property="og:title" content="a present for you">
-  <meta property="og:description" content="someone wrapped this up for you. open it to see what’s inside.">
-  <meta property="og:image" content="${esc(site)}/assets/og.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="something for you">
+  <meta property="og:description" content="tap to open">
+  <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#f5ecda">
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="icon" href="data:,">
   <style>
     body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; box-sizing: border-box; background: #f5ecda; color: #4a2c22; font: italic 20px/1.4 Georgia, serif; text-align: center; }
     p { margin: 0; animation: in .4s .5s both; }
@@ -41,9 +37,9 @@ const page = (site) => `<!doctype html>
   </style>
 </head>
 <body>
-  <p id="say" role="status">getting your present ready</p>
-  <button id="open" type="button" hidden>open my present</button>
-  <noscript>please turn on JavaScript to open your present</noscript>
+  <p id="say" role="status">one moment</p>
+  <button id="open" type="button" hidden>open it</button>
+  <noscript>please turn on JavaScript to open this</noscript>
   <script>
     const say = document.getElementById('say'), button = document.getElementById('open');
     // these draw previews; if one is really a person after all, they get the button
@@ -53,7 +49,7 @@ const page = (site) => `<!doctype html>
       if (busy) return;
       busy = true;
       button.hidden = true;
-      say.textContent = 'getting your present ready';
+      say.textContent = 'one moment';
       try {
         const r = await fetch('/api/magic', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: location.pathname.split('/')[2] }) });
         if (!r.ok) throw new Error();
@@ -67,7 +63,7 @@ const page = (site) => `<!doctype html>
     button.addEventListener('click', open);
     // only once someone can see it: a preview or a page loaded ahead of time stays hidden
     const seen = () => !document.prerendering && document.visibilityState === 'visible';
-    if (robot) ask('a present for you');
+    if (robot) ask('something for you');
     else if (seen()) open();
     else for (const e of ['visibilitychange', 'prerenderingchange']) document.addEventListener(e, () => { if (seen()) open(); });
   </script>
@@ -78,7 +74,7 @@ export const GET = route(async (request) => {
   const token = new URL(request.url).searchParams.get('t');
   const headers = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
   if (!looksLikeToken(token)) return new Response(null, { status: 302, headers: { ...headers, location: '/login?link=invalid' } });
-  return new Response(page(siteOrigin(request)), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+  return new Response(PAGE, { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
 });
 
 export const POST = route(async (request) => {
