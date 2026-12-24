@@ -2,6 +2,7 @@
 export const KINDS = {
   photo: ['image/jpeg', 'image/png', 'image/webp'], // a photo card, as it was taken
   strip: ['image/jpeg', 'image/png', 'image/webp'], // the four-frame photo booth strip
+  reading: ['image/jpeg'], // them, while they read their personal note (shown to them after)
   voice: ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/aac'], // their voice while recording a video
 };
 export const MAX_FILE = 4 * 1024 * 1024; // Vercel Functions take request bodies up to 4.5 MB

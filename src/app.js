@@ -15,6 +15,7 @@ import { startRecorder, startVoiceRecorder, extFor } from './recorder.js';
 import { fakeCamera } from './fakecam.js';
 import { F } from './fonts.js';
 import { initGift } from './gift.js';
+import { initGallery } from './gallery.js';
 import { locked } from './lock.js';
 import { initName } from './name.js';
 import { initTimer } from './timer.js';
@@ -171,7 +172,7 @@ function setState(s) {
   $('#wrapBtn').disabled = !live;
   $('#frameBtn').disabled = s !== 'live';
   $('#stickersBtn').disabled = $('#christmasBtn').disabled = !live;
-  $('#rateBtn').disabled = $('#giftBtn').disabled = $('#exploreBtn').disabled = s !== 'live';
+  $('#rateBtn').disabled = $('#giftBtn').disabled = $('#exploreBtn').disabled = $('#galleryBtn').disabled = s !== 'live';
 }
 
 // record / stop, photo, and "cancel" while a timer runs
@@ -830,7 +831,7 @@ function updateWorld(dt, now) {
     setTimeout(() => {
       if (!['live', 'recording'].includes(state) || !revealed) return;
       booth.build();
-      if (mediaOn() && booth.strip) toJpeg(booth.strip).then((b) => upload('strip', b));
+      if (booth.strip) toJpeg(booth.strip).then((b) => { gallery.add('strip', b); upload('strip', b); });
       booth.printOut(performance.now());
       sound?.whirr();
       $('#stripBtn').hidden = false;
@@ -1083,11 +1084,25 @@ function takeShot(auto = false) {
   shot.getContext('2d').drawImage(stage, 0, 0);
   flash = 1;
   sound?.shutter();
-  if (mediaOn()) { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => upload('photo', b)); }
+  { const cv = document.createElement('canvas'); drawCard(cv); toJpeg(cv).then((b) => { gallery.add('card', b); upload('photo', b); }); }
   $('#cardBtn').hidden = false;
   if (auto) toast(phone.matches ? 'your photo card is ready: tap “more”' : 'ta-da! your photo card is ready: tap “my card”', 3200);
   else if (state === 'recording') toast('got it! your photo is waiting for after the video', 2600);
   else openCard();
+}
+
+// just what the camera sees, mirrored like the stage: no paper, stickers, filters or snow. null: the camera's off, or their
+// photos aren't saved.
+function plainPhoto() {
+  const w = video.videoWidth, h = video.videoHeight;
+  if (!mediaOn() || video.readyState < 2 || !w || !video.srcObject?.getVideoTracks().some((t) => t.readyState === 'live' && !t.muted)) return null;
+  const k = Math.min(1, 1280 / Math.max(w, h)), cv = document.createElement('canvas');
+  cv.width = Math.round(w * k);
+  cv.height = Math.round(h * k);
+  const c = cv.getContext('2d');
+  c.setTransform(-1, 0, 0, 1, cv.width, 0);
+  c.drawImage(video, 0, 0, cv.width, cv.height);
+  return cv;
 }
 
 const toJpeg = (cv) => new Promise((resolve) => cv.toBlob(resolve, 'image/jpeg', 0.88));
@@ -1315,12 +1330,22 @@ const gift = initGift({
   getSound: () => sound,
   onEvent: (type, detail) => track(type, detail),
   onMessage: (text, stars) => sendMessage(text, stars),
+  camera: plainPhoto, // while they read their personal note (src/candid.js)
+  onPhoto: (cv) => toJpeg(cv).then((b) => { gallery.add('reading', b); upload('reading', b); }),
   onOpen: () => { stateBeforeGift = state; setState('gift'); },
   onClose: () => {
     setState(stateBeforeGift === 'gift' ? 'live' : stateBeforeGift);
     giftAsked = true;
     giftButtons();
   },
+});
+// this session's photos, to look at and save (src/gallery.js)
+const gallery = initGallery({
+  button: $('#galleryBtn'),
+  onOpen: () => { christmas.close(); if (puffy.open) setPuffy(false); setState('gallery'); },
+  onClose: () => { setState('live'); askRating(700); }, // (as after closing the card)
+  onSave: (blob, name) => { window.demoUsage?.('save_gallery'); savePhoto(blob, name); },
+  onSound: (name, ...a) => sound?.[name]?.(...a),
 });
 // "want to explore more?": the little shop (src/shop.js), if the admin picked items for this person
 let stateBeforeShop = 'live';
@@ -1479,19 +1504,24 @@ for (const id of ['#toField', '#fromField']) $(id).addEventListener('input', () 
 $('#stripBtn').addEventListener('click', () => showStrip($('#cardView').dataset.mode !== 'strip'));
 $('#cardDownload').addEventListener('click', async (e) => {
   window.demoUsage?.($('#cardView').dataset.mode === 'strip' ? 'save_strip' : 'save_card');
-  // on phones a download link often does nothing (iPhone): use the share sheet, which has "Save Image"
-  if (!matchMedia('(pointer: coarse)').matches || !navigator.canShare) return;
+  if (!sheetSaves()) return; // (the link itself does it)
   e.preventDefault();
   const a = $('#cardDownload');
-  try {
-    const blob = await (await fetch(a.href)).blob();
-    const file = new File([blob], a.download || 'unwrap-me.png', { type: 'image/png' });
-    if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'unwrap me' });
-    else location.href = URL.createObjectURL(blob);
-  } catch (err) {
-    if (err?.name !== 'AbortError') location.href = a.href;
-  }
+  savePhoto(await (await fetch(a.href)).blob(), a.download || 'unwrap-me.png');
 });
+// on phones a download link often does nothing (iPhone): use the share sheet, which has "Save Image"
+const sheetSaves = () => matchMedia('(pointer: coarse)').matches && !!navigator.canShare;
+async function savePhoto(blob, name) {
+  const link = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  if (!sheetSaves()) return link();
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'unwrap me' });
+    else link();
+  } catch (err) {
+    if (err?.name !== 'AbortError') link();
+  }
+}
 $('#soundBtn').addEventListener('click', () => {
   const v = $('#reviewVideo');
   v.muted = !v.muted;
@@ -1503,9 +1533,11 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.target.closest?.('input, textarea')) return;
   const key = e.key.toLowerCase();
   if (state === 'start') return;
+  if (gallery.open) return gallery.key(key);
   if (key === 'escape') { setMore(false); if (timer.shown) return timer.close(); if (timing) return timing.stop(); if (state === 'review') return closeReview(); if (state === 'card') return closeCard(); }
   if (key === 'r' && !e.repeat) return $('#recBtn').click();
   if (key === 'p' && !e.repeat) return $('#photoBtn').click();
+  if (key === 'g' && !e.repeat) return $('#galleryBtn').click();
   if (key === 'h') return void document.body.classList.toggle('clean');
   if (key === 'c' && !e.repeat) return $('#christmasBtn').click();
   if (key === 't' && !e.repeat) return $('#stickersBtn').click();

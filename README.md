@@ -4,7 +4,7 @@ A webcam gift: you're the present. Tear the wrapping paper with your hands, unti
 away, then rate it, open a present, and read a personal note tucked into a bouquet.
 
 Before the start page a short film plays (about 17 seconds): the camera comes down through the clouds, under northern
-lights, to a village in the snow; a falling star writes "Happy Christmas"; Santa crosses the moon, comes past and lets a
+lights, to a village in the snow; a falling star writes "Merry Christmas"; Santa crosses the moon, comes past and lets a
 present go in slow motion; the wood lights up where it lands; and the camera pushes in until its wrapping paper is the start
 page. It plays each time the page is opened, with **skip** (or Escape) and **sound on**. People whose device asks for less
 motion get a still picture of it for a moment, and nobody sees it before the day their present opens. The words and
@@ -44,8 +44,10 @@ The admin panel (`/admin`) has a sidebar with these pages:
   `SESSION_SECRET` keeps old links working but they can't be shown again.
 - **Memories**: photos and voice clips, saved only for people you turn saving on for (a switch in their
   panel's Photos tab, or when adding them; off by default). When it's on, every photo card and photo
-  strip they make is saved, and their voice while they record a video. Their start screen tells them their
-  photos and voice clips are saved. Their full videos stay on their device (too big for the free setup).
+  strip they make is saved, and their voice while they record a video. While they read
+  their personal note, a plain photo of them (nothing drawn on top) is quietly taken in the middle and at the end, and
+  saved too; when the note closes, *surprise!* shows them. Their start screen tells them their photos, surprise ones
+  included, and voice clips are saved: keep that line, it's the only place that does. Their full videos stay on their device (too big for the free setup).
   Files live in the database (JPEG photos ~250 KB, voice ~6 KB a second); uploads stop at `MEDIA_LIMIT_MB`
   (default 350) so the free Neon database never fills up. View, play, download or delete them; deleting a
   person deletes their files.
@@ -58,7 +60,8 @@ The admin panel (`/admin`) has a sidebar with these pages:
   (name, price, emoji or picture, description), and the message shown before them, in their panel's **Shop** tab. Addresses are only shown to you, and
   are deleted with the order or the person.
 - **Personal note** (a person's Note tab): a second, private message in up to 20 short pages. A "personal note"
-  button in their note asks if they're sure, then opens a little notebook to flip through. No pages, no button.
+  button in their note asks if they're sure, then opens a little notebook to flip through. The first page they turn
+  asks "did you get bored?" (*keep reading* or *close it*; words at the top of `src/pages.js`). No pages, no button.
 - **Christmas extras** (a person's **Details** tab): four switches per person, all on by default: face filters
   (nod to swap), falling snow, make a wish, and christmas frames for the photo card. The first three are in a
   **christmas** button from the ta-da on; nothing starts until they pick it. Wishes ("tell the stars" or
@@ -108,6 +111,8 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 | `src/timer.js`, `timer.css` | "right now, or with a timer?" for photos and videos (1 to 60 seconds) |
 | `src/christmas.js`, `christmas.css` | the christmas panel, and the styles for the four extras |
 | `src/filters.js`, `src/snow.js`, `src/wish.js`, `src/frames.js` | face filters, snow, make a wish, the card frames |
+| `src/gallery.js`, `gallery.css` | the gallery (top left, or G): the photos of this session, to look at and save; gone after a reload |
+| `src/candid.js` | the photos taken while they read their personal note |
 | `src/pages.js`, `pages.css` | the personal note: the envelope and the flipping pages |
 | `src/lock.js`, `lock.css` | the countdown before someone's day |
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |

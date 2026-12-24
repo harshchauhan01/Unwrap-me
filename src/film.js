@@ -1,5 +1,5 @@
 // The opening film, before the start page. Down through the clouds, under northern lights, to a village in the snow; a
-// falling star writes "Happy Christmas"; Santa crosses the moon, comes past and lets a present go (in slow motion);
+// falling star writes "Merry Christmas"; Santa crosses the moon, comes past and lets a present go (in slow motion);
 // where it lands the wood lights up; and the camera pushes in until its wrapping paper IS the start page (the front of
 // the box is the real stage canvas, so there's no cut to see).
 //
@@ -10,7 +10,7 @@ import { F } from './fonts.js';
 import { NIGHT, seeded, sheet, glow, drawSky, ridge, hill, spruce, house, church, deerSprite, deerLegs, sleighSprite, arm, cloud, auroraRay, beams, bokeh, defocus } from './film-art.js';
 
 export const FILM = {
-  title: ['Happy', 'Christmas'],
+  title: ['Merry', 'Christmas'],
   begin: 'tap to begin',
   skip: 'skip',
   soundOn: 'sound on',

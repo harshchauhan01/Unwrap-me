@@ -128,6 +128,7 @@ const ACT = {
   record: ['🎬', 'recorded a video'],
   save_card: ['🖼️', 'saved their photo card'],
   save_strip: ['🎞️', 'saved a photo strip'],
+  save_gallery: ['🖼️', 'saved a photo from their gallery'],
   rating: ['⭐', 'rated it'],
   rating_later: ['⏭️', 'said maybe later to the rating'],
   gift_open: ['🎁', 'opened the present'],
@@ -153,6 +154,7 @@ const ACT = {
   admin_delete_message: ['🗑️', 'deleted a message from'],
   saved_photo: ['📸', 'had a photo saved'],
   saved_strip: ['🎞️', 'had a photo strip saved'],
+  saved_reading: ['📖', 'had a photo saved while reading their personal note'],
   saved_voice: ['🎙️', 'had a voice clip saved'],
   admin_media_on: ['🟢', 'turned on saving photos & voice for'],
   admin_media_off: ['⚪', 'turned off saving photos & voice for'],
@@ -178,7 +180,7 @@ const inGroup = (a, g) => !g
   || (g === 'logins' && a.type === 'login')
   || (g === 'ratings' && a.type.startsWith('rating'))
   || (g === 'gifts' && ['gift_open', 'gift_skip', 'note_read', 'personal_open', 'personal_end'].includes(a.type))
-  || (g === 'app' && ['peek_early', 'camera_on', 'tada', 'record', 'save_card', 'save_strip'].includes(a.type))
+  || (g === 'app' && ['peek_early', 'camera_on', 'tada', 'record', 'save_card', 'save_strip', 'save_gallery'].includes(a.type))
   || (g === 'memories' && a.type.startsWith('saved_'))
   || (g === 'shop' && a.type.startsWith('shop_'))
   || (g === 'messages' && (a.type.startsWith('message_') || a.type === 'wish_made'))
@@ -1067,11 +1069,11 @@ function saveSwitch(on, userId) {
     <input type="checkbox" name="saveMedia" ${on ? 'checked' : ''} ${userId ? `data-save-toggle="${userId}"` : ''}>
     <span class="track" aria-hidden="true"></span>
     <span><b>Save their photos and voice clips</b>
-    <small>Every photo card and strip they make, and their voice while they record a video, is saved here for you. Their start screen tells them so. Off by default.</small></span>
+    <small>Every photo card and strip they make, their voice while they record a video, and two surprise photos of their face while they read their personal note (shown to them at the end), are saved here for you. Their start screen tells them so. Off by default.</small></span>
   </label>`;
 }
 
-const KIND_LABEL = { photo: 'Photo', strip: 'Strip', voice: 'Voice' };
+const KIND_LABEL = { photo: 'Photo', strip: 'Strip', reading: 'While reading', voice: 'Voice' };
 function mediaCard(m, showWho = true) {
   const when = `<time datetime="${esc(m.createdAt)}" title="${esc(fmtTime(m.createdAt))}">${esc(ago(m.createdAt))}</time>`;
   const top = m.kind === 'voice'
@@ -1097,7 +1099,7 @@ views.media = async function media(root) {
       <div class="card">
         <div class="toolbar">
           <select id="mWho" aria-label="Person"><option value="">Everyone</option>${data.users.map((u) => `<option value="${u.id}">${esc(u.username)}${u.saveMedia ? '' : ' (saving off)'}</option>`).join('')}</select>
-          <select id="mKind" aria-label="Kind"><option value="">Photos, strips & voice</option><option value="photo">Photos</option><option value="strip">Strips</option><option value="voice">Voice clips</option></select>
+          <select id="mKind" aria-label="Kind"><option value="">Photos, strips & voice</option><option value="photo">Photos</option><option value="strip">Strips</option><option value="reading">While reading</option><option value="voice">Voice clips</option></select>
           <span class="muted" id="mCount" style="margin-left:auto"></span>
         </div>
         <div id="mList"></div>

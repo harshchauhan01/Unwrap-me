@@ -1,4 +1,4 @@
-// POST /api/media?kind=photo|strip|voice[&duration=ms]   body: the file itself (image/* or audio/*)
+// POST /api/media?kind=photo|strip|reading|voice[&duration=ms]   body: the file itself (image/* or audio/*)
 // Saves a photo or voice clip, only for a logged-in person the admin turned saving on for; for everyone
 // else it saves nothing ({ saved: false }). The x-unwrap-upload header can't be sent by another site
 // without a CORS preflight, which blocks cross-site uploads.
