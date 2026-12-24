@@ -169,10 +169,10 @@ function lettering(s) {
     c.font = F.brush(px); c.textBaseline = 'alphabetic';
     const by = px * 1.12, g = c.createLinearGradient(0, by - px * 0.8, 0, by + px * 0.25);
     g.addColorStop(0, '#fffdf4'); g.addColorStop(0.55, '#ffeec4'); g.addColorStop(1, '#ffc873');
-    c.fillStyle = g;
+    c.fillStyle = '#ffeec4'; // (the glow from plain letters: Safari puts a gradient's shadow in the wrong place, and the words came twice)
     c.shadowColor = 'rgba(255,170,70,.85)'; c.shadowBlur = px * 0.2 * R; c.fillText(text, pad, by);
     c.shadowColor = 'rgba(255,214,140,.7)'; c.shadowBlur = px * 0.06 * R; c.fillText(text, pad, by);
-    c.shadowBlur = 0; c.fillText(text, pad, by);
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.fillStyle = g; c.fillText(text, pad, by);
     // where the ink is, column by column: the spark follows it
     const [k, kc] = sheet(w + pad * 2, px * 1.75, 0.5);
     kc.font = F.brush(px); kc.fillText(text, pad, by);
