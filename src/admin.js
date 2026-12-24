@@ -139,6 +139,9 @@ const ACT = {
   message_open: ['✏️', 'started writing a message'],
   message_sent: ['💬', 'left you a message'],
   wish_made: ['🌠', 'made a wish'],
+  feedback_open: ['📝', 'opened the feedback questions'],
+  feedback_later: ['⏭️', 'said not now to the feedback questions'],
+  feedback_sent: ['📝', 'sent feedback about their personal note'],
   filter_on: ['🎅', 'tried on a christmas filter'],
   snow_on: ['❄️', 'made it snow'],
   frame_pick: ['🖼️', 'picked a christmas frame'],
@@ -162,6 +165,7 @@ const ACT = {
   admin_create_user: ['➕', 'added'],
   admin_update_user: ['✏️', 'edited'],
   admin_pages: ['📖', 'changed the personal note of'],
+  admin_questions: ['📝', 'changed the feedback questions for'],
   admin_extra_on: ['🎄', 'turned on a christmas extra for'],
   admin_extra_off: ['⚪', 'turned off a christmas extra for'],
   admin_lock: ['🔒', 'set the opening day for'],
@@ -183,7 +187,7 @@ const inGroup = (a, g) => !g
   || (g === 'app' && ['peek_early', 'camera_on', 'tada', 'record', 'save_card', 'save_strip', 'save_gallery'].includes(a.type))
   || (g === 'memories' && a.type.startsWith('saved_'))
   || (g === 'shop' && a.type.startsWith('shop_'))
-  || (g === 'messages' && (a.type.startsWith('message_') || a.type === 'wish_made'))
+  || (g === 'messages' && (/^(message|feedback)_/.test(a.type) || a.type === 'wish_made'))
   || (g === 'admin' && a.role === 'admin');
 function describe(a) {
   const [icon, text] = ACT[a.type] || ['•', a.type.replace(/_/g, ' ')];
@@ -195,6 +199,7 @@ function describe(a) {
   if (a.role === 'admin' && d.username) more = ` <b>${esc(d.username)}</b>`;
   if (a.type === 'shop_order') more = ` <span class="faint">${esc(d.count)} item${d.count === 1 ? '' : 's'}, ${esc(money(d.total))}${d.suggested ? ', with a suggestion' : ''}</span>`;
   if (a.type === 'wish_made' && d.text) more = `: “${esc(d.text)}”`;
+  if (a.type === 'feedback_sent' && d.of) more = ` <span class="faint">(${esc(d.answered)} of ${esc(d.of)} answered)</span>`;
   if (a.type === 'admin_paid_by') more = ` “${esc(d.text)}”`;
   if (a.type.endsWith('_item') && d.name) more += ` (${esc(d.name)})`;
   if (a.type === 'admin_update_user') more += [d.password && ' (new secret word)', d.note && ' (note)'].filter(Boolean).join('');
@@ -623,6 +628,16 @@ async function openPerson(id, tab = 'account', extra = {}) {
         <p class="form-error" role="alert"></p>
         <div class="form-foot"><button class="btn btn-primary" type="submit">Save pages</button></div>
       </form>
+      <form class="form form-section" id="questionsForm" style="margin-top:26px" novalidate>
+        <h3>Feedback questions</h3>
+        <p class="muted" style="margin:0">After they read the personal note to its last page and close it, they’re asked if they’d like to say what they thought, then see these. They can skip any. Their answers arrive under Messages. No questions = nobody asks.</p>
+        <p class="callout" data-no-pages ${u.pages.length ? 'hidden' : ''}>${esc(u.username)} has no personal note yet, so they won’t see these until you add a page above.</p>
+        <div class="pages" data-questions></div>
+        <div><button class="btn" type="button" data-q-add>${I.plus}Add a question</button></div>
+        <p class="hint faint" style="margin:0;font-size:12.5px">Once they’ve sent their feedback, they aren’t asked the same questions again. Delete it under Messages to let them answer again.</p>
+        <p class="form-error" role="alert"></p>
+        <div class="form-foot"><button class="btn btn-primary" type="submit">Save questions</button></div>
+      </form>
     </div>
     <div class="tab-panel" data-panel="links">
       <form class="form" id="linkForm" style="padding:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2)">
@@ -751,11 +766,13 @@ async function openPerson(id, tab = 'account', extra = {}) {
       const { user } = await api('/api/admin/users', { method: 'PATCH', body: { id: u.id, pages: readPages() } });
       u.pages = user.pages;
       drawPages(u.pages);
+      $('[data-no-pages]', body).hidden = !!u.pages.length;
       toast(u.pages.length ? `Personal note saved (${u.pages.length} page${u.pages.length === 1 ? '' : 's'})` : 'Saved. They have no personal note now');
       await loadUsers();
       refreshCurrent();
     } catch (err) { $('.form-error', pgf).textContent = err.message; }
   });
+  questionEditor($('#questionsForm', body), u);
   $('#linkForm', body).addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
@@ -771,6 +788,73 @@ async function openPerson(id, tab = 'account', extra = {}) {
     } catch (err) {
       $('.form-error', f).textContent = err.message;
     }
+  });
+}
+
+// the feedback questions after the personal note: the question, how it's answered, and its options (each as wide as its
+// words, side by side, the way they'll see them)
+const Q_TYPES = [['one', 'Pick one'], ['many', 'Pick any'], ['text', 'Write an answer']], MAX_Q = 10, MAX_OPT = 10;
+function questionEditor(form, u) {
+  const host = $('[data-questions]', form);
+  const newId = () => [...crypto.getRandomValues(new Uint8Array(5))].map((n) => n.toString(16).padStart(2, '0')).join('');
+  // (options are kept while the type is "write an answer", in case they change their mind)
+  const read = () => $$('.q-edit', host).map((n) => ({ id: n.dataset.id, type: $('select', n).value, text: $('[data-q-text]', n).value, options: $$('[data-q-opt]', n).map((o) => o.value) }));
+  const option = (o, i, j) => `<span class="q-opt"><span class="q-size"><i aria-hidden="true">${esc(o || `Option ${j + 1}`)}</i><input data-q-opt maxlength="80" value="${esc(o)}" placeholder="Option ${j + 1}" aria-label="Question ${i + 1}, option ${j + 1}"></span><button type="button" data-opt-del="${j}" title="Remove" aria-label="Remove option ${j + 1}">×</button></span>`;
+  const draw = (list, focus) => {
+    host.innerHTML = list.map((x, i) => `
+      <div class="q-edit" data-id="${esc(x.id)}" data-at="${i}">
+        <div class="page-head"><b>Question ${i + 1}</b>
+          <select aria-label="How question ${i + 1} is answered">${Q_TYPES.map(([k, t]) => `<option value="${k}" ${k === x.type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          <button class="adm-icon" type="button" data-q-up title="Move up" aria-label="Move question ${i + 1} up" ${i ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          <button class="adm-icon" type="button" data-q-down title="Move down" aria-label="Move question ${i + 1} down" ${i < list.length - 1 ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+          <button class="adm-icon danger" type="button" data-q-del title="Remove" aria-label="Remove question ${i + 1}">${I.trash}</button></div>
+        <div class="field"><input data-q-text maxlength="160" value="${esc(x.text)}" placeholder="e.g. ${x.type === 'text' ? 'what made you smile the most?' : 'how did it make you feel?'}" aria-label="Question ${i + 1}"></div>
+        <div class="q-opts" ${x.type === 'text' ? 'hidden' : ''}>${x.options.map((o, j) => option(o, i, j)).join('')}<button class="btn btn-ghost btn-sm" type="button" data-opt-add ${x.options.length < MAX_OPT ? '' : 'disabled'}>${I.plus}Option</button></div>
+        ${x.type === 'text' ? '<span class="hint faint" style="font-size:12.5px">They get a box to write in, up to 500 characters.</span>' : ''}
+      </div>`).join('');
+    $('[data-q-add]', form).disabled = list.length >= MAX_Q;
+    if (focus) $(focus, host)?.focus();
+  };
+  const box = (i, s) => `.q-edit[data-at="${i}"] ${s}`, lastOption = (i, n) => box(i, `.q-opt:nth-child(${n}) input`);
+  draw(u.questions);
+  host.addEventListener('input', (e) => { if (e.target.matches('[data-q-opt]')) e.target.previousElementSibling.textContent = e.target.value || e.target.placeholder; });
+  host.addEventListener('change', (e) => {
+    if (!e.target.matches('select')) return;
+    const list = read(), i = Number(e.target.closest('.q-edit').dataset.at);
+    if (list[i].type !== 'text') while (list[i].options.length < 2) list[i].options.push('');
+    draw(list, box(i, 'select'));
+  });
+  // Enter in an option goes to the next one, or adds one
+  host.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches('[data-q-opt]')) return;
+    e.preventDefault();
+    const n = e.target.closest('.q-opt'), next = n.nextElementSibling;
+    if (next.matches('.q-opt')) $('input', next).focus();
+    else if (e.target.value.trim()) next.click();
+  });
+  form.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-q-add], [data-q-up], [data-q-down], [data-q-del], [data-opt-add], [data-opt-del]');
+    if (!b) return;
+    const list = read(), d = b.dataset, i = Number(b.closest('.q-edit')?.dataset.at);
+    if ('qAdd' in d) return draw([...list, { id: newId(), type: 'one', text: '', options: ['', ''] }], box(list.length, '[data-q-text]'));
+    if ('qDel' in d) { list.splice(i, 1); return draw(list); }
+    if ('optAdd' in d) { list[i].options.push(''); return draw(list, lastOption(i, list[i].options.length)); }
+    if ('optDel' in d) { list[i].options.splice(Number(d.optDel), 1); return draw(list); }
+    const j = 'qUp' in d ? i - 1 : i + 1;
+    [list[i], list[j]] = [list[j], list[i]];
+    draw(list, box(j, '[data-q-text]'));
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('.form-error', form).textContent = '';
+    try {
+      const { user } = await api('/api/admin/users', { method: 'PATCH', body: { id: u.id, questions: read() } });
+      u.questions = user.questions;
+      draw(u.questions);
+      const n = u.questions.length;
+      toast(n ? `Saved (${n} question${n === 1 ? '' : 's'})` : 'Saved. They won’t be asked for feedback');
+      await loadUsers();
+    } catch (err) { $('.form-error', form).textContent = err.message; }
   });
 }
 
@@ -832,8 +916,8 @@ function messageItem(m, showWho = true) {
   return `<div class="msg${m.readAt ? '' : ' unread'}" data-msg="${m.id}">
     ${showWho ? avatar(m.username) : ''}
     <div class="body">
-      <div class="head">${showWho ? `<b>${esc(m.username)}</b>` : ''}${m.kind === 'wish' ? '<span class="wish-tag">🌠 Wish</span>' : ''}${stars}<time datetime="${esc(m.createdAt)}" title="${esc(fmtTime(m.createdAt))}">${esc(ago(m.createdAt))}</time>${m.readAt ? '' : '<span class="new">New</span>'}</div>
-      <p class="text">${esc(m.text)}</p>
+      <div class="head">${showWho ? `<b>${esc(m.username)}</b>` : ''}${m.kind === 'wish' ? '<span class="wish-tag">🌠 Wish</span>' : m.kind === 'feedback' ? '<span class="wish-tag fb-tag">📝 Feedback</span>' : ''}${stars}<time datetime="${esc(m.createdAt)}" title="${esc(fmtTime(m.createdAt))}">${esc(ago(m.createdAt))}</time>${m.readAt ? '' : '<span class="new">New</span>'}</div>
+      ${m.answers ? `<dl class="fb-answers">${m.answers.map((a) => `<dt>${esc(a.question)}</dt><dd>${!a.answer.length ? '<span class="faint">Skipped</span>' : a.type === 'text' ? `<p class="text">${esc(a.answer)}</p>` : a.answer.map((o) => `<span class="fb-pick">${esc(o)}</span>`).join('')}</dd>`).join('')}</dl>` : `<p class="text">${esc(m.text)}</p>`}
     </div>
     <div class="acts">
       <button class="adm-icon" type="button" data-copy-text="${esc(m.text)}" title="Copy" aria-label="Copy message">${I.copy}</button>

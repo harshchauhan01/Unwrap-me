@@ -5,6 +5,7 @@
 import { loadGiftConfig } from './gift-config.js';
 import { initPages, PAGES } from './pages.js';
 import { initCandid } from './candid.js';
+import { initFeedback } from './feedback.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -153,7 +154,7 @@ function bouquetSVG() {
 }
 
 // ---- the module ---------------------------------------------------------------------------
-export function initGift({ getSound = () => null, onOpen = () => {}, onClose = () => {}, onEvent = () => {}, onMessage = null, camera = () => null, onPhoto = () => {} } = {}) {
+export function initGift({ getSound = () => null, onOpen = () => {}, onClose = () => {}, onEvent = () => {}, onMessage = null, onFeedback = null, camera = () => null, onPhoto = () => {} } = {}) {
   let cfg = null;
   let root = null;
   let open = false;
@@ -261,7 +262,8 @@ export function initGift({ getSound = () => null, onOpen = () => {}, onClose = (
     root.querySelector('.gf-notepop').addEventListener('click', (e) => { if (e.target.classList.contains('gf-notepop')) hideNote(); });
     root.querySelector('.gf-letter').addEventListener('click', () => typing?.finish());
     if (cfg.pages) {
-      personal = initPages({ host: root, snd, burst, onEvent, candid: initCandid({ host: root, camera, snd, burst, onPhoto }) });
+      personal = initPages({ host: root, snd, burst, onEvent, candid: initCandid({ host: root, camera, snd, burst, onPhoto }),
+        feedback: onFeedback && initFeedback({ host: root, snd, burst, onEvent, onSend: onFeedback }) });
       root.querySelector('.gf-personal').addEventListener('click', (e) => { e.stopPropagation(); hideNote(); setTimeout(() => open && !closing && personal.show(), 280); });
     }
     if (onMessage) {

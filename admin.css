@@ -323,3 +323,26 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .page-head .hint { margin-left: auto; margin-right: 6px; }
 .adm-icon:disabled { opacity: .3; pointer-events: none; }
 .wish-tag { padding: 1px 8px; border-radius: 999px; background: #ece9f8; color: #4a3f86; font-size: 12px; font-weight: 600; }
+
+/* feedback questions (a person's Note tab), and the answers under Messages */
+.callout[hidden], .q-opts[hidden] { display: none; }
+.q-edit { display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.q-edit .page-head b { white-space: nowrap; font-size: 13px; font-weight: 600; }
+.q-edit select { min-width: 0; height: 32px; margin: 0 6px 0 auto; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); font: inherit; font-size: 13px; }
+.q-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.q-opt { display: inline-flex; align-items: center; max-width: 100%; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); }
+.q-opt:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+/* (the words sit unseen under the box, so the box is as wide as they are) */
+.q-size { display: inline-grid; min-width: 0; }
+.q-size > * { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; padding: 0 4px 0 14px; font-family: inherit; font-size: 14px; font-weight: 500; line-height: 34px; }
+.q-size i { visibility: hidden; overflow: hidden; white-space: pre; font-style: normal; }
+.q-size input { width: 0; min-width: 100%; height: 34px; border: 0; outline: none; background: none; }
+.q-opt button { flex: none; width: 30px; height: 34px; padding: 0 6px 2px 0; border: 0; background: none; cursor: pointer; color: var(--faint); font-size: 18px; line-height: 1; }
+.q-opt button:hover, .q-opt button:focus-visible { color: var(--accent); }
+.fb-tag { background: var(--blue-soft); color: var(--blue); }
+.fb-answers { display: grid; gap: 4px; margin: 10px 0 0; }
+.fb-answers dt { font-weight: 600; overflow-wrap: anywhere; }
+.fb-answers dd { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.fb-answers dd:last-child { margin-bottom: 0; }
+.fb-answers .text { flex: 1; margin: 2px 0 0; }
+.fb-pick { padding: 4px 12px; border-radius: 14px; background: var(--accent-soft); color: #9c1f29; font-weight: 550; overflow-wrap: anywhere; }

@@ -92,8 +92,12 @@ const SCHEMA = [
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS pages JSONB NOT NULL DEFAULT '[]'`,
   // the optional christmas extras: { filters, snow, wish, frames } (missing = on, false = the admin turned it off)
   `ALTER TABLE users ADD COLUMN IF NOT EXISTS extras JSONB NOT NULL DEFAULT '{}'`,
-  // 'message', or 'wish' (from "make a wish")
+  // 'message', 'wish' (from "make a wish") or 'feedback' (about the personal note)
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'message'`,
+  // the feedback questions after the personal note: [{ id, type, text, options }] (empty = they aren't asked)
+  `ALTER TABLE users ADD COLUMN IF NOT EXISTS questions JSONB NOT NULL DEFAULT '[]'`,
+  // kind 'feedback': what they were asked and answered, a copy, so it stays the same when the questions change
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS answers JSONB`,
   // items is a copy, so a bill stays the same when the admin changes the shop later
   `CREATE TABLE IF NOT EXISTS orders (
      id BIGSERIAL PRIMARY KEY,

@@ -52,11 +52,14 @@ export function upload(kind, blob, extra = {}) {
 }
 
 /** Sends a message back to whoever made this. Throws with a friendly message if it can't. */
-export async function sendMessage(text, stars, kind) {
+export const sendMessage = (text, stars, kind) => send({ text, stars, kind });
+/** Sends their answers to the questions after the personal note: { question id: 'text' or ['option', …] }. */
+export const sendFeedback = (answers) => send({ kind: 'feedback', answers });
+async function send(message) {
   const r = await fetch('/api/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ text, stars, kind }),
+    body: JSON.stringify(message),
   }).catch(() => null);
   if (!r) throw new Error('no internet? try again in a moment');
   const data = await r.json().catch(() => ({}));

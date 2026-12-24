@@ -62,6 +62,10 @@ The admin panel (`/admin`) has a sidebar with these pages:
 - **Personal note** (a person's Note tab): a second, private message in up to 20 short pages. A "personal note"
   button in their note asks if they're sure, then opens a little notebook to flip through. The first page they turn
   asks "did you get bored?" (*keep reading* or *close it*; words at the top of `src/pages.js`). No pages, no button.
+- **Feedback questions** (same tab): up to 10 questions for after the personal note, each *pick one*, *pick any* or
+  *write an answer*. Once they've read to the last page and closed it, a card asks if they'd like to say what they
+  thought, then the questions open; they can skip any. Answers arrive under **Messages**. After they send it they
+  aren't asked the same questions again (delete it under Messages to let them).
 - **Christmas extras** (a person's **Details** tab): four switches per person, all on by default: face filters
   (nod to swap), falling snow, make a wish, and christmas frames for the photo card. The first three are in a
   **christmas** button from the ta-da on; nothing starts until they pick it. Wishes ("tell the stars" or
@@ -114,6 +118,7 @@ Vercel's free Hobby plan is for personal, non-commercial use, which a personal g
 | `src/gallery.js`, `gallery.css` | the gallery (top left, or G): the photos of this session, to look at and save; gone after a reload |
 | `src/candid.js` | the photos taken while they read their personal note |
 | `src/pages.js`, `pages.css` | the personal note: the envelope and the flipping pages |
+| `src/feedback.js`, `feedback.css` | the feedback questions after the personal note |
 | `src/lock.js`, `lock.css` | the countdown before someone's day |
 | `src/shop.js`, `shop.css`, `src/shop-config.js` | the little shop: items, cart, address, bill |
 | `login.html`, `src/login.js`, `auth.css` | the login page |

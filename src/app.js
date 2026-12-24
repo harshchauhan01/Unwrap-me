@@ -1,4 +1,4 @@
-import { me, track, upload, mediaOn, sendMessage } from './session.js'; // first: sends logged-out visitors to /login
+import { me, track, upload, mediaOn, sendMessage, sendFeedback } from './session.js'; // first: sends logged-out visitors to /login
 import { HandLandmarker, FaceLandmarker, FilesetResolver } from '/vendor/mediapipe/vision_bundle.mjs';
 import { Renderer } from './render.js';
 import { PAPERS, makePaper, makeCrinkle, drawSeam, Cover, scrapShape, ripShape } from './paper.js';
@@ -1330,6 +1330,7 @@ const gift = initGift({
   getSound: () => sound,
   onEvent: (type, detail) => track(type, detail),
   onMessage: (text, stars) => sendMessage(text, stars),
+  onFeedback: sendFeedback, // after their personal note (src/feedback.js)
   camera: plainPhoto, // while they read their personal note (src/candid.js)
   onPhoto: (cv) => toJpeg(cv).then((b) => { gallery.add('reading', b); upload('reading', b); }),
   onOpen: () => { stateBeforeGift = state; setState('gift'); },

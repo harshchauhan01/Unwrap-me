@@ -1,0 +1,37 @@
+/* ---- feedback after the personal note: the little card, then the questions (see src/feedback.js) ---- */
+.fb-ask svg { display: block; width: 112px; height: 78px; margin: 0 auto; overflow: visible; }
+.fb-ask h2 { margin-top: 8px; }
+.fb-bubble { fill: #fff; stroke: var(--red); stroke-width: 3; stroke-linejoin: round; }
+.fb-dots circle { fill: var(--red); animation: fbDot 1.3s ease-in-out infinite; }
+.fb-dots circle:nth-child(2) { animation-delay: .16s; }
+.fb-dots circle:nth-child(3) { animation-delay: .32s; }
+@keyframes fbDot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-8px); } }
+
+.fb-card { width: min(520px, 100%); max-height: 100%; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; margin: 0; background: var(--paper); box-shadow: 0 24px 60px rgba(30, 15, 5, .45); animation: fbIn .5s cubic-bezier(.34, 1.3, .64, 1) both; }
+@keyframes fbIn { from { opacity: 0; transform: translateY(60px) rotate(3deg) scale(.9); } }
+.fb-body { padding: 22px 26px 20px; }
+.fb-title { margin: 0 0 8px; text-align: center; font: 400 44px/1.1 var(--brush); color: var(--red); outline: none; }
+.fb-q { min-width: 0; margin: 0; padding: 16px 0 18px; border: 0; }
+.fb-q + .fb-q { border-top: 2px dashed rgba(195, 48, 58, .28); }
+.fb-q legend { float: left; width: 100%; padding: 0; margin: 0 0 10px; font: 600 25px/1.2 var(--hand); color: var(--ink); overflow-wrap: anywhere; }
+.fb-q legend + * { clear: both; }
+.fb-hint { margin: -8px 0 10px; font: 600 18px/1.2 var(--hand); color: rgba(42, 28, 20, .62); }
+
+/* an option is as wide as its words: short ones share a line, a long one takes its own (and wraps inside if it has to) */
+.fb-options { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.fb-option { position: relative; flex: 0 1 auto; max-width: 100%; min-width: 52px; box-sizing: border-box; display: grid; place-items: center; cursor: pointer; }
+.fb-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.fb-option span { box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 100%; min-height: 44px; padding: 6px 16px 8px; background: #fff; border: 2px solid rgba(195, 48, 58, .35); border-radius: 22px; font: 600 22px/1.15 var(--hand); color: var(--ink); text-align: center; overflow-wrap: anywhere; transition: background .15s ease, color .15s ease, transform .15s ease; }
+.fb-option:hover span { border-color: var(--red); }
+.fb-option input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 3px; }
+.fb-option input:checked + span { background: var(--red); border-color: var(--red); color: #fffaf0; transform: rotate(-1deg) scale(1.03); }
+.fb-option input[type=checkbox] + span { border-radius: 8px; }
+
+.fb-text { display: block; width: 100%; min-height: 78px; max-height: 240px; box-sizing: border-box; margin: 0; padding: 8px 12px; border: 2px solid rgba(195, 48, 58, .35); border-radius: 8px; background: #fff; resize: none; font: 600 22px/1.3 var(--hand); color: var(--ink); caret-color: var(--red); }
+.fb-text:focus { outline: none; border-color: var(--red); }
+.fb-text::placeholder { color: rgba(42, 28, 20, .5); }
+.fb-err { min-height: 24px; margin: 0; text-align: center; font: 600 20px/1.2 var(--hand); color: #9c1f29; }
+.pn .fb-card .actions { margin-top: 4px; }
+.fb.out .fb-card { animation: gfLetterOut .26s ease-in both; }
+@media (max-width: 640px) { .fb-body { padding: 18px 18px 16px; } .fb-title { font-size: 40px; } .fb-q legend { font-size: 23px; } }
+@media (max-height: 520px) { .fb-ask { padding: 12px 18px; } .fb-ask svg { width: 72px; height: 50px; } .fb-ask h2 { font-size: 34px; } }

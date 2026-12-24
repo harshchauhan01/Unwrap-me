@@ -15,7 +15,7 @@ const WORDS = {
 /** camera() → a canvas with what the camera sees, or null. onPhoto(canvas): one was taken. */
 export function initCandid({ host, camera, snd, burst, onPhoto }) {
   const taken = new Set(); // each once a visit, however often they read it again
-  let shots = [], pop = null, shownAt = 0;
+  let shots = [], pop = null, shownAt = 0, next = null;
 
   function take(which) {
     if (taken.has(which)) return;
@@ -27,8 +27,11 @@ export function initCandid({ host, camera, snd, burst, onPhoto }) {
     onPhoto(cv);
   }
 
-  function reveal() {
-    if (!shots.length || pop) return;
+  /** then(): what comes after it, straight away if there's nothing to show. */
+  function reveal(then) {
+    if (pop) return;
+    if (!shots.length) return then?.();
+    next = then;
     shownAt = performance.now();
     pop = document.createElement('div');
     pop.className = 'gf-notepop pn';
@@ -61,12 +64,14 @@ export function initCandid({ host, camera, snd, burst, onPhoto }) {
     mine.classList.add('out');
     host.classList.remove('reading');
     snd('swish', 0.3);
-    setTimeout(() => mine.remove(), 240);
+    const then = next;
+    next = null;
+    setTimeout(() => { mine.remove(); if (!pop) then?.(); }, 240);
   }
 
   return {
     take, reveal, hide,
-    clear() { shots = []; pop?.remove(); pop = null; },
+    clear() { shots = []; pop?.remove(); pop = next = null; },
     get open() { return !!pop; },
   };
 }

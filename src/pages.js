@@ -17,9 +17,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const btn = (act, word, tape) => `<button class="b" data-tape="${tape}" data-pn="${act}" type="button"><span class="word">${word}</span></button>`;
 
-/** host: the gift's section. snd(name, …) plays a sound, burst(x, y, n) throws confetti. candid: src/candid.js. */
-export function initPages({ host, snd, burst, onEvent, candid }) {
-  let pages = null, at = 0, run = 0, ended = false, asked = false, askedAt = 0;
+/** host: the gift's section. snd(name, …) plays a sound, burst(x, y, n) throws confetti. candid: src/candid.js.
+ * feedback: src/feedback.js. */
+export function initPages({ host, snd, burst, onEvent, candid, feedback }) {
+  let pages = null, questions = [], at = 0, run = 0, ended = false, asked = false, askedAt = 0;
   const pop = document.createElement('div');
   pop.className = 'gf-notepop pn';
   pop.hidden = true;
@@ -59,9 +60,16 @@ export function initPages({ host, snd, burst, onEvent, candid }) {
     pop.classList.add('out');
     host.classList.remove('reading');
     snd('swish', 0.3);
-    setTimeout(() => { if (mine === run) { put(); candid.reveal(); } }, 260);
+    const all = ended; // (read to the last page: then they may say what they thought)
+    ended = false;
+    setTimeout(() => {
+      if (mine !== run) return;
+      put();
+      const now = run;
+      candid.reveal(() => { if (all && now === run) feedback?.ask(questions); });
+    }, 260);
   }
-  function reset() { put(); candid.clear(); }
+  function reset() { put(); candid.clear(); feedback?.clear(); }
   function put() {
     run++;
     clearTimeout(due?.timer);
@@ -78,9 +86,9 @@ export function initPages({ host, snd, burst, onEvent, candid }) {
     try {
       if (!pages) {
         const r = await fetch('/api/note?pages=1', { credentials: 'same-origin' });
-        const got = r.ok ? (await r.json()).pages : null;
-        if (!got?.length) throw new Error();
-        pages = got;
+        const got = r.ok ? await r.json() : null;
+        if (!got?.pages?.length) throw new Error();
+        ({ pages, questions = [] } = got);
       }
     } catch {
       if (mine !== run) return;
@@ -216,8 +224,8 @@ export function initPages({ host, snd, burst, onEvent, candid }) {
 
   return {
     show, hide, reset,
-    escape() { if (candid.open) candid.hide(); else if ($('.pn-bored')) stay(); else hide(); },
-    get open() { return !pop.hidden || candid.open; },
+    escape() { if (candid.open) candid.hide(); else if (feedback?.open) feedback.escape(); else if ($('.pn-bored')) stay(); else hide(); },
+    get open() { return !pop.hidden || candid.open || !!feedback?.open; },
     key(k) { if ($('.pn-book') && (k === 'ArrowRight' || k === 'ArrowLeft')) turn(k === 'ArrowRight' ? 1 : -1); },
   };
 }

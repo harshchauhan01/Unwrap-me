@@ -1,4 +1,5 @@
 // Notes, users and activity: validation and the queries the routes share.
+import { randomBytes } from 'node:crypto';
 import { q } from './db.js';
 import { HttpError } from './http.js';
 import { adminName, normName } from './auth.js';
@@ -24,6 +25,59 @@ export function cleanPages(v) {
   const long = pages.findIndex((p) => p.length > PAGE_LENGTH);
   if (long >= 0) throw new HttpError(400, `page ${long + 1} is too long: up to ${PAGE_LENGTH} characters`);
   return pages;
+}
+
+// The feedback questions after the personal note: pick one, pick any, or write an answer
+export const QUESTION_TYPES = ['one', 'many', 'text'];
+export const MAX_QUESTIONS = 10, MAX_OPTIONS = 10, QUESTION_LENGTH = 160, OPTION_LENGTH = 80, ANSWER_LENGTH = 500;
+const oneLine = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+/** The questions, from the admin: empty ones and empty options are dropped. A question keeps its id when it's edited. */
+export function cleanQuestions(v) {
+  if (!Array.isArray(v) || v.some((x) => !x || typeof x !== 'object' || !QUESTION_TYPES.includes(x.type))) throw new HttpError(400, 'bad questions');
+  const ids = new Set(), list = [];
+  for (const x of v) {
+    const text = oneLine(x.text), options = x.type === 'text' ? [] : (Array.isArray(x.options) ? x.options : []).map(oneLine).filter(Boolean);
+    if (!text && !options.length) continue;
+    const n = `question ${list.length + 1}`;
+    if (!text) throw new HttpError(400, `${n}: write the question`);
+    if (text.length > QUESTION_LENGTH) throw new HttpError(400, `${n} is too long: up to ${QUESTION_LENGTH} characters`);
+    if (x.type !== 'text') {
+      if (options.length < 2) throw new HttpError(400, `${n}: give at least 2 options`);
+      if (options.length > MAX_OPTIONS) throw new HttpError(400, `${n}: up to ${MAX_OPTIONS} options`);
+      if (options.some((o) => o.length > OPTION_LENGTH)) throw new HttpError(400, `${n}: an option can have up to ${OPTION_LENGTH} characters`);
+      if (new Set(options.map((o) => o.toLowerCase())).size < options.length) throw new HttpError(400, `${n}: two options are the same`);
+    }
+    const id = typeof x.id === 'string' && /^[a-z0-9]{6,16}$/.test(x.id) && !ids.has(x.id) ? x.id : randomBytes(5).toString('hex');
+    ids.add(id);
+    list.push({ id, type: x.type, text, options });
+  }
+  if (list.length > MAX_QUESTIONS) throw new HttpError(400, `up to ${MAX_QUESTIONS} questions`);
+  return list;
+}
+
+/** The questions someone hasn't been asked yet (each one is asked until they send their feedback once). */
+export async function questionsFor(user) {
+  if (!user?.questions?.length) return [];
+  const rows = await q("SELECT answers FROM messages WHERE user_id = $1 AND kind = 'feedback'", [user.id]);
+  const asked = new Set(rows.flatMap((r) => (r.answers || []).map((a) => a.id)));
+  return user.questions.filter((x) => !asked.has(x.id));
+}
+
+/** What they answered ({ question id: 'text' or ['option', …] }) next to what was asked. Skipped questions are kept, empty. */
+export function cleanAnswers(questions, given) {
+  if (!given || typeof given !== 'object' || Array.isArray(given)) throw new HttpError(400, 'bad answers');
+  return questions.filter((x) => Object.hasOwn(given, x.id)).map((x) => {
+    const v = given[x.id];
+    let answer;
+    if (x.type === 'text') {
+      answer = typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim() : '';
+      if (answer.length > ANSWER_LENGTH) throw new HttpError(400, `that's a bit long: up to ${ANSWER_LENGTH} characters`);
+    } else {
+      answer = x.options.filter((o) => Array.isArray(v) && v.includes(o)); // (only what was on offer)
+      if (x.type === 'one') answer = answer.slice(0, 1);
+    }
+    return { id: x.id, type: x.type, question: x.text, answer };
+  });
 }
 
 // the optional christmas extras: everyone has them, unless the admin turns one off for them
@@ -83,7 +137,7 @@ export function publicUser(u) {
   return {
     id: u.id, username: u.username, note: { to: u.note_to, text: u.note_text, from: u.note_from },
     createdAt: u.created_at, lastSeenAt: u.last_seen_at, lastActivity: u.last_activity ?? null, activityCount: Number(u.activity_count ?? 0), linkCount: Number(u.link_count ?? 0),
-    opensAt: u.opens_at ?? null, nickname: u.nickname || '', pages: u.pages || [], extras: extrasOf(u),
+    opensAt: u.opens_at ?? null, nickname: u.nickname || '', pages: u.pages || [], questions: u.questions || [], extras: extrasOf(u),
     saveMedia: !!u.save_media, mediaCount: Number(u.media_count ?? 0), mediaBytes: Number(u.media_bytes ?? 0),
   };
 }
